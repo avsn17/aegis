@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AEGIS — Adaptive Emergent Graph &amp; Intelligence System</title>
+  <meta name="description" content="An experimental framework exploring emergent linguistic identity through semantic networks, pattern recognition and evolving relationships between words.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234169e1'/%3E%3Ccircle cx='9' cy='20' r='3' fill='white'/%3E%3Ccircle cx='23' cy='10' r='3' fill='white'/%3E%3Ccircle cx='22' cy='23' r='2.5' fill='white'/%3E%3Cpath d='M9 20L23 10M9 20L22 23M23 10L22 23' stroke='white' stroke-width='1.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>AEGIS</h1>
+      <p class="sub">Adaptive Emergent Graph &amp; Intelligence System</p>
+    </div>
+    <div class="actions">
+      <button id="btn-seed" type="button" title="Add a small set of example words">Starter words</button>
+      <button id="btn-export" type="button">Export</button>
+      <label class="btn" for="file-import">Import</label>
+      <input id="file-import" type="file" accept="application/json,.json" hidden>
+      <button id="btn-reset" type="button" class="danger">Reset</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel graph-panel" aria-label="Semantic network">
+      <div class="panel-head">
+        <h2>Semantic network</h2>
+        <span id="net-stats" class="muted"></span>
+        <label class="toggle"><input id="toggle-inferred" type="checkbox" checked> inferred links</label>
+      </div>
+      <div class="canvas-wrap" id="canvas-wrap">
+        <canvas id="net" aria-label="Interactive semantic network"></canvas>
+        <div id="tooltip" class="tooltip" hidden></div>
+        <div id="empty" class="empty" hidden>No words yet. Type <code>./w$add meaning</code> in the console, or press “Starter words”.</div>
+      </div>
+      <div id="legend" class="legend"></div>
+      <div id="node-info" class="node-info muted">Click a word to inspect it. Drag to rearrange, scroll to zoom, double-click to reset the view.</div>
+    </section>
+
+    <section class="panel side" aria-label="Controls">
+      <nav class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="console" aria-selected="true">Console</button>
+        <button type="button" role="tab" data-tab="dictionary" aria-selected="false">Dictionary</button>
+        <button type="button" role="tab" data-tab="conversation" aria-selected="false">Conversation</button>
+        <button type="button" role="tab" data-tab="profile" aria-selected="false">Profile</button>
+      </nav>
+
+      <div class="tabpane" id="tab-console">
+        <div id="console-out" class="console-out" aria-live="polite"></div>
+        <div class="prompt-row">
+          <span class="prompt">&gt;</span>
+          <input id="console-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="./w$add word   ·   ./w$dictionary   ·   ./w/net   ·   ./w/conversation   ·   help">
+        </div>
+      </div>
+
+      <div class="tabpane" id="tab-dictionary" hidden>
+        <div class="prompt-row">
+          <input id="quick-word" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Add a word…">
+          <button id="quick-add" type="button">Add</button>
+        </div>
+        <ul id="dict-list" class="dict-list"></ul>
+      </div>
+
+      <div class="tabpane" id="tab-conversation" hidden>
+        <div id="chat-log" class="chat-log" aria-live="polite"></div>
+        <div class="prompt-row">
+          <input id="chat-in" type="text" autocomplete="off" spellcheck="false" placeholder="Say something…">
+          <button id="chat-send" type="button">Send</button>
+          <button id="chat-think" type="button" title="Let AEGIS speak on its own">Think aloud</button>
+        </div>
+      </div>
+
+      <div class="tabpane" id="tab-profile" hidden>
+        <div id="profile-body"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot muted">
+    Definitions via the Free Dictionary API, with links to the Cambridge Dictionary as reference. Your words stay in this browser (localStorage); use Export / Import to move them.
+  </footer>
+
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

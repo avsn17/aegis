@@ -1,0 +1,589 @@
+/* AEGIS web interface — console, dictionary, conversation, profile and the interactive semantic network. */
+(function () {
+  'use strict';
+  const E = window.AEGIS;
+  const KEY = 'aegis.state.v1';
+  const $ = (id) => document.getElementById(id);
+
+  // ------------------------------------------------------------------ state
+  let storageWarned = false;
+  let state = loadState();
+  let net = null;
+  let prof = null;
+
+  function loadState() {
+    try {
+      const raw = window.localStorage.getItem(KEY);
+      if (raw) return E.importState(JSON.parse(raw)).state;
+    } catch (_) { /* blocked storage or corrupt data: start fresh */ }
+    return null;
+  }
+  function saveState() {
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(state));
+    } catch (_) {
+      if (!storageWarned) {
+        storageWarned = true;
+        print('Note: this browser blocks local storage, so your words will not persist. Use Export to keep them.', 'err');
+      }
+    }
+  }
+  async function loadSeed(merge) {
+    try {
+      const res = await fetch('seed.json', { cache: 'no-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      return E.importState(data, merge || E.emptyState());
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // ---------------------------------------------------------------- console
+  const out = $('console-out');
+  function print(text, cls) {
+    const pre = document.createElement('pre');
+    if (cls) pre.className = cls;
+    pre.textContent = text;
+    out.appendChild(pre);
+    out.scrollTop = out.scrollHeight;
+  }
+  const history = [];
+  let hIndex = 0;
+
+  async function exec(line) {
+    print('> ' + line, 'cmd');
+    const res = await E.runCommand(line, { state, save: saveState, fetch: window.fetch.bind(window) });
+    print(res.text, res.ok ? '' : 'err');
+    refresh();
+    if (res.view === 'net') $('canvas-wrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return res;
+  }
+
+  $('console-in').addEventListener('keydown', async (ev) => {
+    const input = ev.target;
+    if (ev.key === 'Enter') {
+      const line = input.value.trim();
+      if (!line) return;
+      history.push(line);
+      hIndex = history.length;
+      input.value = '';
+      await exec(line);
+    } else if (ev.key === 'ArrowUp') {
+      if (hIndex > 0) { hIndex--; input.value = history[hIndex]; ev.preventDefault(); }
+    } else if (ev.key === 'ArrowDown') {
+      if (hIndex < history.length - 1) { hIndex++; input.value = history[hIndex]; }
+      else { hIndex = history.length; input.value = ''; }
+      ev.preventDefault();
+    }
+  });
+
+  // ------------------------------------------------------------------- tabs
+  const tabButtons = Array.prototype.slice.call(document.querySelectorAll('.tabs button'));
+  function showTab(name) {
+    tabButtons.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+    ['console', 'dictionary', 'conversation', 'profile'].forEach((t) => { $('tab-' + t).hidden = t !== name; });
+  }
+  tabButtons.forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+  // ------------------------------------------------------------- dictionary
+  function renderDictionary() {
+    const ul = $('dict-list');
+    ul.textContent = '';
+    const ids = Object.keys(state.words).sort();
+    if (!ids.length) {
+      const li = document.createElement('li');
+      li.className = 'muted';
+      li.textContent = 'The dictionary is empty.';
+      ul.appendChild(li);
+      return;
+    }
+    ids.forEach((id) => {
+      const en = state.words[id];
+      const li = document.createElement('li');
+      const w = document.createElement('div');
+      w.className = 'w';
+      const b = document.createElement('b');
+      b.textContent = id;
+      const small = document.createElement('small');
+      const d = en.definitions[0];
+      small.textContent = d ? (d.pos ? d.pos + ' · ' : '') + d.text : 'no definition yet';
+      w.appendChild(b);
+      w.appendChild(small);
+      const sel = document.createElement('button');
+      sel.type = 'button';
+      sel.textContent = 'Show';
+      sel.addEventListener('click', () => { graph.select(id); $('canvas-wrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.textContent = '×';
+      del.title = 'Remove ' + id;
+      del.setAttribute('aria-label', 'Remove ' + id);
+      del.addEventListener('click', () => { E.removeWord(state, id); saveState(); if (graph.selected === id) graph.select(null); refresh(); });
+      li.appendChild(w);
+      li.appendChild(sel);
+      li.appendChild(del);
+      ul.appendChild(li);
+    });
+  }
+  async function quickAdd() {
+    const input = $('quick-word');
+    const word = input.value.trim();
+    if (!word) return;
+    input.value = '';
+    showTab('console');
+    await exec('./w$add ' + word);
+  }
+  $('quick-add').addEventListener('click', quickAdd);
+  $('quick-word').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') quickAdd(); });
+
+  // ----------------------------------------------------------- conversation
+  const chat = $('chat-log');
+  function say(text, who) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + who;
+    div.textContent = text;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+  }
+  function send() {
+    const input = $('chat-in');
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    say(text, 'you');
+    say(E.reply(state, net, prof, text).text, 'aegis');
+  }
+  $('chat-send').addEventListener('click', send);
+  $('chat-in').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') send(); });
+  $('chat-think').addEventListener('click', () => say(E.speak(state, net, prof, { count: 4 }).join(' '), 'aegis'));
+
+  // ---------------------------------------------------------------- profile
+  function renderProfile() {
+    const body = $('profile-body');
+    body.textContent = '';
+    const h = document.createElement('h3');
+    h.textContent = prof.name;
+    body.appendChild(h);
+    const chips = document.createElement('div');
+    chips.className = 'chips';
+    prof.traits.forEach((t) => {
+      const c = document.createElement('span');
+      c.className = 'chip';
+      c.textContent = t;
+      chips.appendChild(c);
+    });
+    body.appendChild(chips);
+    const dl = document.createElement('dl');
+    dl.className = 'kv';
+    const rows = [
+      ['Vocabulary', prof.size + ' words'],
+      ['Average length', String(prof.avgLength)],
+      ['Clusters', String(prof.clusters)],
+      ['Density', String(prof.density)],
+      ['Contrast', String(prof.contrast)],
+      ['Question rate', String(prof.questionRate)],
+      ['Themes', prof.themes.join(', ') || '—'],
+      ['Parts of speech', Object.keys(prof.partsOfSpeech).map((k) => k + ' ' + prof.partsOfSpeech[k]).join(', ') || '—']
+    ];
+    rows.forEach((r) => {
+      const dt = document.createElement('dt'); dt.textContent = r[0];
+      const dd = document.createElement('dd'); dd.textContent = r[1];
+      dl.appendChild(dt); dl.appendChild(dd);
+    });
+    body.appendChild(dl);
+  }
+
+  // ------------------------------------------------------------- node info
+  function renderNodeInfo(id) {
+    const box = $('node-info');
+    box.textContent = '';
+    if (!id) {
+      box.className = 'node-info muted';
+      box.textContent = 'Click a word to inspect it. Drag to rearrange, scroll to zoom, double-click to reset the view.';
+      return;
+    }
+    box.className = 'node-info';
+    const en = state.words[id];
+    const h = document.createElement('h3');
+    h.textContent = id + (en && en.phonetic ? '  ' + en.phonetic : '') + (en ? '' : '  (bridging word)');
+    box.appendChild(h);
+    const line = (label, text) => {
+      if (!text) return;
+      const p = document.createElement('p');
+      const b = document.createElement('b'); b.textContent = label + ' ';
+      p.appendChild(b); p.appendChild(document.createTextNode(text));
+      box.appendChild(p);
+    };
+    if (en) {
+      en.definitions.slice(0, 3).forEach((d) => line(d.pos || 'definition', d.text));
+      line('Synonyms', en.synonyms.join(', '));
+      line('Antonyms', en.antonyms.join(', '));
+    }
+    const nb = E.neighborsOf(net, id).slice().sort((a, b) => b.edge.weight - a.edge.weight);
+    line('Links', nb.map((x) => x.id + ' (' + x.edge.kind + ')').join(', ') || 'none yet');
+    const p = document.createElement('p');
+    const a = document.createElement('a');
+    a.href = E.cambridgeUrl(id);
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = 'Cambridge Dictionary ↗';
+    p.appendChild(a);
+    box.appendChild(p);
+  }
+
+  // ------------------------------------------------------------------ graph
+  const EDGE_COLORS = {
+    synonym: '#2a9d8f', antonym: '#e76f51', association: '#e9a820', meaning: '#7a88a8',
+    definition: '#4169e1', shared: '#9b6bd1', inferred: '#8b92a5'
+  };
+  const EDGE_LABELS = {
+    synonym: 'synonym', antonym: 'antonym', association: 'association', meaning: 'shared meaning',
+    definition: 'in definition', shared: 'bridging word', inferred: 'inferred (candidate)'
+  };
+
+  class Graph {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.nodes = [];
+      this.edges = [];
+      this.pos = new Map();
+      this.view = { k: 1, x: 0, y: 0 };
+      this.hover = null;
+      this.selected = null;
+      this.alpha = 1;
+      this.showInferred = true;
+      this.w = 300; this.h = 300; this.dpr = 1;
+      this.theme = {};
+      this.drag = null;
+      this.refreshTheme();
+      this.bind();
+      this.resize();
+      const loop = () => { this.frame(); window.requestAnimationFrame(loop); };
+      window.requestAnimationFrame(loop);
+    }
+
+    refreshTheme() {
+      const cs = getComputedStyle(document.documentElement);
+      const v = (n, d) => (cs.getPropertyValue(n).trim() || d);
+      this.theme = { fg: v('--fg', '#15171c'), muted: v('--muted', '#6a7080'), line: v('--line', '#e3e6ee'), bg: v('--bg', '#fafafa') };
+    }
+
+    setData(netData) {
+      this.nodes = netData.nodes;
+      this.edges = netData.edges;
+      const ids = new Set(this.nodes.map((n) => n.id));
+      Array.from(this.pos.keys()).forEach((k) => { if (!ids.has(k)) this.pos.delete(k); });
+      this.nodes.forEach((n) => {
+        if (!this.pos.has(n.id)) {
+          const a = Math.random() * Math.PI * 2, r = 60 + Math.random() * 90;
+          this.pos.set(n.id, { x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0, fixed: false });
+        }
+      });
+      if (this.selected && !ids.has(this.selected)) this.selected = null;
+      this.alpha = 1;
+    }
+
+    visibleEdges() {
+      return this.showInferred ? this.edges : this.edges.filter((e) => e.kind !== 'inferred');
+    }
+
+    step() {
+      const ns = this.nodes;
+      const n = ns.length;
+      if (!n) return;
+      const P = ns.map((nd) => this.pos.get(nd.id));
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          let dx = P[i].x - P[j].x, dy = P[i].y - P[j].y;
+          let d2 = dx * dx + dy * dy;
+          if (d2 > 160000) continue;
+          if (d2 < 0.01) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d2 = dx * dx + dy * dy + 0.01; }
+          const d = Math.sqrt(d2);
+          const f = 2600 / d2;
+          const fx = (dx / d) * f, fy = (dy / d) * f;
+          P[i].vx += fx; P[i].vy += fy; P[j].vx -= fx; P[j].vy -= fy;
+        }
+      }
+      for (const e of this.visibleEdges()) {
+        const a = this.pos.get(e.source), b = this.pos.get(e.target);
+        if (!a || !b) continue;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+        const target = 70 + (3 - Math.min(3, e.weight)) * 22;
+        const f = (d - target) * 0.02 * (0.5 + Math.min(3, e.weight) / 3);
+        const fx = (dx / d) * f, fy = (dy / d) * f;
+        a.vx += fx; a.vy += fy; b.vx -= fx; b.vy -= fy;
+      }
+      for (const p of P) {
+        p.vx -= p.x * 0.004; p.vy -= p.y * 0.004;
+        p.vx *= 0.8; p.vy *= 0.8;
+        const sp = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+        if (sp > 20) { p.vx = (p.vx / sp) * 20; p.vy = (p.vy / sp) * 20; }
+        if (!p.fixed) { p.x += p.vx; p.y += p.vy; }
+      }
+      this.alpha *= 0.994;
+      if (this.alpha < 0.005) this.alpha = 0;
+    }
+
+    toScreen(p) {
+      return { x: p.x * this.view.k + this.w / 2 + this.view.x, y: p.y * this.view.k + this.h / 2 + this.view.y };
+    }
+    toWorld(sx, sy) {
+      return { x: (sx - this.w / 2 - this.view.x) / this.view.k, y: (sy - this.h / 2 - this.view.y) / this.view.k };
+    }
+    radius(n) {
+      return n.kind === 'ghost' ? 4 : 5 + Math.min(8, n.strength * 0.7);
+    }
+    color(n) {
+      return 'hsl(' + ((215 + n.cluster * 47) % 360) + ' 62% 58%)';
+    }
+
+    frame() {
+      if (this.alpha > 0) this.step();
+      this.draw();
+    }
+
+    draw() {
+      const ctx = this.ctx, T = this.theme;
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.clearRect(0, 0, this.w, this.h);
+      const focusId = this.hover || this.selected;
+      let focus = null;
+      if (focusId) {
+        focus = new Set([focusId]);
+        E.neighborsOf(net, focusId).forEach((x) => focus.add(x.id));
+      }
+      for (const e of this.visibleEdges()) {
+        const a = this.pos.get(e.source), b = this.pos.get(e.target);
+        if (!a || !b) continue;
+        const pa = this.toScreen(a), pb = this.toScreen(b);
+        const dim = focus && !(e.source === focusId || e.target === focusId);
+        ctx.globalAlpha = dim ? 0.1 : e.kind === 'inferred' ? 0.55 : 0.85;
+        ctx.strokeStyle = EDGE_COLORS[e.kind] || T.muted;
+        ctx.lineWidth = 1 + Math.min(3, e.weight) * 0.55;
+        ctx.setLineDash(e.kind === 'inferred' ? [5, 5] : []);
+        ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.font = '12px system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (const n of this.nodes) {
+        const p = this.toScreen(this.pos.get(n.id));
+        const r = this.radius(n) * Math.min(1.4, Math.max(0.7, this.view.k));
+        const dim = focus && !focus.has(n.id);
+        ctx.globalAlpha = dim ? 0.25 : 1;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        if (n.kind === 'ghost') {
+          ctx.strokeStyle = T.muted; ctx.lineWidth = 1.5; ctx.stroke();
+        } else {
+          ctx.fillStyle = this.color(n); ctx.fill();
+          if (n.id === this.selected || n.id === this.hover) { ctx.strokeStyle = T.fg; ctx.lineWidth = 2; ctx.stroke(); }
+        }
+        ctx.fillStyle = n.kind === 'ghost' ? T.muted : T.fg;
+        ctx.fillText(n.id, p.x, p.y + r + 3);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    hit(sx, sy) {
+      for (let i = this.nodes.length - 1; i >= 0; i--) {
+        const n = this.nodes[i];
+        const p = this.toScreen(this.pos.get(n.id));
+        const r = this.radius(n) + 5;
+        if ((p.x - sx) * (p.x - sx) + (p.y - sy) * (p.y - sy) <= r * r) return n;
+      }
+      return null;
+    }
+
+    select(id) {
+      this.selected = id;
+      renderNodeInfo(id);
+    }
+
+    resize() {
+      const wrap = this.canvas.parentElement;
+      const rect = wrap.getBoundingClientRect();
+      this.dpr = window.devicePixelRatio || 1;
+      this.w = Math.max(100, rect.width);
+      this.h = Math.max(100, rect.height);
+      this.canvas.width = Math.round(this.w * this.dpr);
+      this.canvas.height = Math.round(this.h * this.dpr);
+    }
+
+    local(ev) {
+      const r = this.canvas.getBoundingClientRect();
+      return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+    }
+
+    bind() {
+      const c = this.canvas;
+      const tip = $('tooltip');
+      c.addEventListener('pointerdown', (ev) => {
+        const m = this.local(ev);
+        const n = this.hit(m.x, m.y);
+        c.setPointerCapture(ev.pointerId);
+        c.classList.add('dragging');
+        this.drag = { id: n ? n.id : null, sx: m.x, sy: m.y, lx: m.x, ly: m.y, moved: false };
+        if (n) this.pos.get(n.id).fixed = true;
+      });
+      c.addEventListener('pointermove', (ev) => {
+        const m = this.local(ev);
+        if (this.drag) {
+          const d = this.drag;
+          if (Math.abs(m.x - d.sx) + Math.abs(m.y - d.sy) > 4) d.moved = true;
+          if (d.id) {
+            const w = this.toWorld(m.x, m.y);
+            const p = this.pos.get(d.id);
+            p.x = w.x; p.y = w.y; p.vx = 0; p.vy = 0;
+            this.alpha = Math.max(this.alpha, 0.3);
+          } else {
+            this.view.x += m.x - d.lx; this.view.y += m.y - d.ly;
+          }
+          d.lx = m.x; d.ly = m.y;
+          tip.hidden = true;
+          return;
+        }
+        const n = this.hit(m.x, m.y);
+        this.hover = n ? n.id : null;
+        c.style.cursor = n ? 'pointer' : 'grab';
+        if (n) {
+          const en = state.words[n.id];
+          const d = en && en.definitions[0];
+          tip.textContent = n.id + (d ? ' — ' + d.text : ' (bridging word)');
+          tip.hidden = false;
+          tip.style.left = Math.min(m.x + 14, this.w - 200) + 'px';
+          tip.style.top = Math.min(m.y + 14, this.h - 50) + 'px';
+        } else {
+          tip.hidden = true;
+        }
+      });
+      const end = (ev) => {
+        const d = this.drag;
+        if (!d) return;
+        c.classList.remove('dragging');
+        if (d.id) {
+          const p = this.pos.get(d.id);
+          if (p) p.fixed = false;
+          if (!d.moved) this.select(d.id === this.selected ? null : d.id);
+        } else if (!d.moved) {
+          this.select(null);
+        }
+        this.drag = null;
+        try { c.releasePointerCapture(ev.pointerId); } catch (_) { /* already released */ }
+      };
+      c.addEventListener('pointerup', end);
+      c.addEventListener('pointercancel', end);
+      c.addEventListener('pointerleave', () => { if (!this.drag) { this.hover = null; tip.hidden = true; } });
+      c.addEventListener('dblclick', () => { this.view = { k: 1, x: 0, y: 0 }; this.alpha = Math.max(this.alpha, 0.5); });
+      c.addEventListener('wheel', (ev) => {
+        ev.preventDefault();
+        const m = this.local(ev);
+        const before = this.toWorld(m.x, m.y);
+        const k = Math.min(3, Math.max(0.3, this.view.k * (ev.deltaY < 0 ? 1.12 : 1 / 1.12)));
+        this.view.k = k;
+        this.view.x = m.x - this.w / 2 - before.x * k;
+        this.view.y = m.y - this.h / 2 - before.y * k;
+      }, { passive: false });
+
+      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.resize()).observe(c.parentElement);
+      else window.addEventListener('resize', () => this.resize());
+      if (window.matchMedia) {
+        const mq = window.matchMedia('(prefers-color-scheme: dark)');
+        const onChange = () => this.refreshTheme();
+        if (mq.addEventListener) mq.addEventListener('change', onChange); else if (mq.addListener) mq.addListener(onChange);
+      }
+    }
+  }
+
+  const graph = new Graph($('net'));
+
+  // legend
+  (function buildLegend() {
+    const box = $('legend');
+    Object.keys(EDGE_LABELS).forEach((k) => {
+      const s = document.createElement('span');
+      const i = document.createElement('i');
+      i.style.borderTopColor = EDGE_COLORS[k];
+      if (k === 'inferred') i.className = 'dash';
+      s.appendChild(i);
+      s.appendChild(document.createTextNode(EDGE_LABELS[k]));
+      box.appendChild(s);
+    });
+  })();
+
+  $('toggle-inferred').addEventListener('change', (ev) => { graph.showInferred = ev.target.checked; graph.alpha = Math.max(graph.alpha, 0.5); });
+
+  // ---------------------------------------------------------------- refresh
+  function refresh() {
+    net = E.buildNetwork(state);
+    prof = E.personality(state, net);
+    graph.refreshTheme();
+    graph.setData(net);
+    $('empty').hidden = net.nodes.length > 0;
+    const s = net.stats;
+    $('net-stats').textContent = s.words + ' words · ' + s.connections + ' connections · ' + s.clusters + ' clusters';
+    renderDictionary();
+    renderProfile();
+    if (graph.selected) renderNodeInfo(graph.selected);
+  }
+
+  // ---------------------------------------------------------------- toolbar
+  $('btn-seed').addEventListener('click', async () => {
+    const res = await loadSeed(state);
+    if (!res) { print('Could not load seed.json (open the site through a web server, not from a file).', 'err'); return; }
+    saveState(); refresh();
+    print('Loaded ' + res.count + ' starter words.');
+  });
+  $('btn-export').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'aegis-dictionary.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $('file-import').addEventListener('change', (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    ev.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const res = E.importState(JSON.parse(String(reader.result)), state);
+        saveState(); refresh();
+        print('Imported ' + res.count + ' words from ' + file.name + '.');
+      } catch (e) {
+        print('Import failed: ' + e.message, 'err');
+      }
+    };
+    reader.onerror = () => print('Import failed: the file could not be read.', 'err');
+    reader.readAsText(file);
+  });
+  $('btn-reset').addEventListener('click', () => {
+    if (!window.confirm('Remove every word from this browser? Export first if you want a backup.')) return;
+    state = E.emptyState();
+    saveState(); graph.select(null); refresh();
+    print('Dictionary cleared.');
+  });
+
+  // ------------------------------------------------------------------ start
+  (async function start() {
+    print('AEGIS ready. Type "help" for commands.');
+    if (!state) {
+      const res = await loadSeed();
+      if (res) {
+        state = res.state;
+        saveState();
+        print('Loaded ' + res.count + ' starter words so the network has something to show. Use Reset to start empty.');
+      } else {
+        state = E.emptyState();
+      }
+    }
+    refresh();
+  })();
+})();
