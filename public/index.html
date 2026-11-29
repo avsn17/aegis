@@ -27,6 +27,10 @@
     <section class="panel graph-panel" aria-label="Semantic network">
       <div class="panel-head">
         <h2>Semantic network</h2>
+        <div class="seg" role="group" aria-label="Which network">
+          <button type="button" id="mode-main" aria-pressed="true">Main</button>
+          <button type="button" id="mode-mistakes" aria-pressed="false" title="Words without a definition">Mistakes</button>
+        </div>
         <span id="net-stats" class="muted"></span>
         <label class="toggle"><input id="toggle-inferred" type="checkbox" checked> inferred links</label>
       </div>
@@ -61,6 +65,9 @@
           <button id="quick-add" type="button">Add</button>
         </div>
         <ul id="dict-list" class="dict-list"></ul>
+        <h3 class="sub-h">Mistake dictionary <span id="mistake-count" class="muted"></span></h3>
+        <p class="muted small">Words without a definition. Give one a meaning with <code>./w$add word -d "…"</code> and it moves to the main dictionary.</p>
+        <ul id="mistake-list" class="dict-list"></ul>
       </div>
 
       <div class="tabpane" id="tab-conversation" hidden>

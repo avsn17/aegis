@@ -220,9 +220,13 @@ npm test                       # offline smoke test
 | `./w$dictionary [filter]` | `dictionary` | Display all stored words. |
 | `./w/net` | `net` | Display and explore the semantic network. |
 | `./w/conversation [message]` | `conversation` | Generate sentences or answer a message. |
+| `./w -dictionary` | `mistakes dictionary` | Show the **mistake dictionary**: words that have no definition. |
+| `./w -net` | `mistakes net` | Show the mistake dictionary's own network. |
 
-In a shell, quote the literal forms (`'./w$add'`) or use the short forms, because `$add` would be expanded by bash.
-The web console accepts both forms as typed.
+A word added without a definition (none given and none found online) goes to the mistake dictionary instead of the main one. Its network links words by the synonyms, antonyms and relations you gave them, plus similar spelling, and suggests close dictionary words ("did you mean"). Give a word a meaning with `./w$add word -d "…"` and it moves to the main dictionary. In the web app, use the **Main / Mistakes** switch above the graph.
+
+In a terminal, `./w -dictionary` and `./w -net` work as typed (the repo contains a `w` launcher). For the others, use the short forms (`./w add meaning`, `./w net`) or quote the literal form, because bash expands `$add`.
+The web console and the interactive shell (`./w`) accept every form as typed.
 
 ### How it works
 
