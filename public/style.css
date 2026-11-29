@@ -87,9 +87,4 @@ input[type="text"] {
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: .88rem; margin: 0; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.seg button { border: 0; border-radius: 0; padding: 4px 12px; background: transparent; color: var(--muted); }
-.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
-.sub-h { margin: 18px 0 2px; font-size: .95rem; }
-.small { font-size: .8rem; margin: 2px 0 6px; }
 .foot { padding: 0 clamp(14px, 3vw, 32px) 28px; font-size: .78rem; }
