@@ -9,7 +9,11 @@
   let storageWarned = false;
   let state = loadState();
   let net = null;
+  let mnet = null;
   let prof = null;
+  let netMode = 'main';
+  const active = () => (netMode === 'main' ? net : mnet);
+  const store = () => (netMode === 'main' ? state.words : (state.mistakes || {}));
 
   function loadState() {
     try {
@@ -55,8 +59,10 @@
     print('> ' + line, 'cmd');
     const res = await E.runCommand(line, { state, save: saveState, fetch: window.fetch.bind(window) });
     print(res.text, res.ok ? '' : 'err');
+    if (res.view === 'mistake-net') setMode('mistakes', true);
+    else if (res.view === 'net') setMode('main', true);
     refresh();
-    if (res.view === 'net') $('canvas-wrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (res.view === 'net' || res.view === 'mistake-net') $('canvas-wrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     return res;
   }
 
@@ -88,18 +94,23 @@
 
   // ------------------------------------------------------------- dictionary
   function renderDictionary() {
-    const ul = $('dict-list');
+    fillList($('dict-list'), state.words, 'main', 'The dictionary is empty.');
+    const mk = state.mistakes || {};
+    $('mistake-count').textContent = '(' + Object.keys(mk).length + ')';
+    fillList($('mistake-list'), mk, 'mistakes', 'No mistakes. Words without a definition end up here.');
+  }
+  function fillList(ul, words, mode, emptyText) {
     ul.textContent = '';
-    const ids = Object.keys(state.words).sort();
+    const ids = Object.keys(words).sort();
     if (!ids.length) {
       const li = document.createElement('li');
       li.className = 'muted';
-      li.textContent = 'The dictionary is empty.';
+      li.textContent = emptyText;
       ul.appendChild(li);
       return;
     }
     ids.forEach((id) => {
-      const en = state.words[id];
+      const en = words[id];
       const li = document.createElement('li');
       const w = document.createElement('div');
       w.className = 'w';
@@ -107,13 +118,14 @@
       b.textContent = id;
       const small = document.createElement('small');
       const d = en.definitions[0];
-      small.textContent = d ? (d.pos ? d.pos + ' · ' : '') + d.text : 'no definition yet';
+      const rel = en.synonyms.concat(en.antonyms, en.associations).slice(0, 4).join(', ');
+      small.textContent = d ? (d.pos ? d.pos + ' · ' : '') + d.text : (rel ? 'related: ' + rel : 'no definition yet');
       w.appendChild(b);
       w.appendChild(small);
       const sel = document.createElement('button');
       sel.type = 'button';
       sel.textContent = 'Show';
-      sel.addEventListener('click', () => { graph.select(id); $('canvas-wrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+      sel.addEventListener('click', () => { setMode(mode, true); refresh(); graph.select(id); $('canvas-wrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
       const del = document.createElement('button');
       del.type = 'button';
       del.textContent = '×';
@@ -204,7 +216,7 @@
       return;
     }
     box.className = 'node-info';
-    const en = state.words[id];
+    const en = store()[id];
     const h = document.createElement('h3');
     h.textContent = id + (en && en.phonetic ? '  ' + en.phonetic : '') + (en ? '' : '  (bridging word)');
     box.appendChild(h);
@@ -216,12 +228,17 @@
       box.appendChild(p);
     };
     if (en) {
+      if (netMode === 'mistakes') line('Mistake', 'no definition yet. Give it one with ./w$add ' + id + ' -d "…"');
       en.definitions.slice(0, 3).forEach((d) => line(d.pos || 'definition', d.text));
       line('Synonyms', en.synonyms.join(', '));
       line('Antonyms', en.antonyms.join(', '));
     }
-    const nb = E.neighborsOf(net, id).slice().sort((a, b) => b.edge.weight - a.edge.weight);
+    const nb = E.neighborsOf(active(), id).slice().sort((a, b) => b.edge.weight - a.edge.weight);
     line('Links', nb.map((x) => x.id + ' (' + x.edge.kind + ')').join(', ') || 'none yet');
+    if (netMode === 'mistakes') {
+      const sug = E.suggest(state, id);
+      if (sug.length) line('Did you mean', sug.join(', ') + '?');
+    }
     const p = document.createElement('p');
     const a = document.createElement('a');
     a.href = E.cambridgeUrl(id);
@@ -235,11 +252,11 @@
   // ------------------------------------------------------------------ graph
   const EDGE_COLORS = {
     synonym: '#2a9d8f', antonym: '#e76f51', association: '#e9a820', meaning: '#7a88a8',
-    definition: '#4169e1', shared: '#9b6bd1', inferred: '#8b92a5'
+    definition: '#4169e1', shared: '#9b6bd1', inferred: '#8b92a5', similar: '#d6879b'
   };
   const EDGE_LABELS = {
     synonym: 'synonym', antonym: 'antonym', association: 'association', meaning: 'shared meaning',
-    definition: 'in definition', shared: 'bridging word', inferred: 'inferred (candidate)'
+    definition: 'in definition', shared: 'bridging word', inferred: 'inferred (candidate)', similar: 'similar spelling'
   };
 
   class Graph {
@@ -353,7 +370,7 @@
       let focus = null;
       if (focusId) {
         focus = new Set([focusId]);
-        E.neighborsOf(net, focusId).forEach((x) => focus.add(x.id));
+        E.neighborsOf(active(), focusId).forEach((x) => focus.add(x.id));
       }
       for (const e of this.visibleEdges()) {
         const a = this.pos.get(e.source), b = this.pos.get(e.target);
@@ -450,9 +467,9 @@
         this.hover = n ? n.id : null;
         c.style.cursor = n ? 'pointer' : 'grab';
         if (n) {
-          const en = state.words[n.id];
+          const en = store()[n.id];
           const d = en && en.definitions[0];
-          tip.textContent = n.id + (d ? ' — ' + d.text : ' (bridging word)');
+          tip.textContent = n.id + (d ? ' — ' + d.text : en ? ' (no definition yet)' : ' (bridging word)');
           tip.hidden = false;
           tip.style.left = Math.min(m.x + 14, this.w - 200) + 'px';
           tip.style.top = Math.min(m.y + 14, this.h - 50) + 'px';
@@ -519,16 +536,30 @@
   // ---------------------------------------------------------------- refresh
   function refresh() {
     net = E.buildNetwork(state);
+    mnet = E.buildNetwork({ words: state.mistakes || {} }, { similar: true });
     prof = E.personality(state, net);
     graph.refreshTheme();
-    graph.setData(net);
-    $('empty').hidden = net.nodes.length > 0;
-    const s = net.stats;
+    graph.setData(active());
+    const empty = $('empty');
+    empty.hidden = active().nodes.length > 0;
+    empty.textContent = netMode === 'main'
+      ? 'No words yet. Type ./w$add meaning in the console, or press “Starter words”.'
+      : 'No mistakes yet. Words added without a definition end up here.';
+    const s = active().stats;
     $('net-stats').textContent = s.words + ' words · ' + s.connections + ' connections · ' + s.clusters + ' clusters';
     renderDictionary();
     renderProfile();
     if (graph.selected) renderNodeInfo(graph.selected);
   }
+
+  function setMode(mode, quiet) {
+    if (netMode !== mode) { netMode = mode; graph.select(null); }
+    $('mode-main').setAttribute('aria-pressed', String(netMode === 'main'));
+    $('mode-mistakes').setAttribute('aria-pressed', String(netMode === 'mistakes'));
+    if (!quiet) refresh();
+  }
+  $('mode-main').addEventListener('click', () => setMode('main'));
+  $('mode-mistakes').addEventListener('click', () => setMode('mistakes'));
 
   // ---------------------------------------------------------------- toolbar
   $('btn-seed').addEventListener('click', async () => {

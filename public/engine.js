@@ -75,7 +75,7 @@
 
   // ------------------------------------------------------------- dictionary
   function emptyState() {
-    return { version: 1, created: new Date().toISOString(), words: {} };
+    return { version: 1, created: new Date().toISOString(), words: {}, mistakes: {} };
   }
   function mergeList(target, incoming, self) {
     for (const x of incoming || []) {
@@ -111,15 +111,46 @@
   }
   function removeWord(state, raw) {
     const w = norm(raw);
-    if (!state.words[w]) return false;
-    delete state.words[w];
-    return true;
+    let removed = false;
+    if (state.words[w]) { delete state.words[w]; removed = true; }
+    if (state.mistakes && state.mistakes[w]) { delete state.mistakes[w]; removed = true; }
+    return removed;
+  }
+
+  // The mistake dictionary holds words that have no definition. It reuses the word-entry format.
+  function mistakeStore(state) {
+    if (!state.mistakes) state.mistakes = {};
+    return { words: state.mistakes };
+  }
+  function lev(a, b) {
+    if (a === b) return 0;
+    if (Math.abs(a.length - b.length) > 2) return 3;
+    let prev = [];
+    for (let j = 0; j <= b.length; j++) prev.push(j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) {
+        cur.push(Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function suggest(state, w) {
+    const lim = w.length >= 6 ? 2 : 1;
+    const out = [];
+    for (const id of Object.keys(state.words)) {
+      const d = lev(w, id);
+      if (d > 0 && d <= lim) out.push([d, id]);
+    }
+    return out.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1)).slice(0, 3).map((x) => x[1]);
   }
   function importState(obj, base) {
     if (!obj || typeof obj !== 'object' || !obj.words || typeof obj.words !== 'object') {
       throw new Error('This does not look like an AEGIS export.');
     }
     const s = base || emptyState();
+    if (!s.mistakes) s.mistakes = {};
     let count = 0;
     for (const k of Object.keys(obj.words)) {
       const e = obj.words[k] || {};
@@ -130,6 +161,16 @@
         });
         count++;
       } catch (_) { /* skip invalid entries */ }
+    }
+    if (obj.mistakes && typeof obj.mistakes === 'object') {
+      const mk = { words: s.mistakes };
+      for (const k of Object.keys(obj.mistakes)) {
+        const e = obj.mistakes[k] || {};
+        try {
+          addWord(mk, e.word || k, { phonetic: e.phonetic, synonyms: e.synonyms, antonyms: e.antonyms, associations: e.associations, source: e.source });
+          count++;
+        } catch (_) { /* skip invalid entries */ }
+      }
     }
     return { state: s, count };
   }
@@ -230,6 +271,15 @@
         const union = info[a].stems.size + info[b].stems.size - shared.length;
         const jac = union ? shared.length / union : 0;
         if (shared.length >= 2 || jac >= 0.2) addEdge(a, b, 'meaning', clamp(0.6 + jac * 4, 0.6, 2), { shared });
+      }
+    }
+
+    // Spelling-similar words (used by the mistake network, where there are no definitions to compare).
+    if (opts.similar) {
+      for (let i = 0; i < ids.length; i++) {
+        for (let j = i + 1; j < ids.length; j++) {
+          if (ids[i].length >= 4 && ids[j].length >= 4 && lev(ids[i], ids[j]) <= 2) addEdge(ids[i], ids[j], 'similar', 1.5);
+        }
       }
     }
 
@@ -547,6 +597,8 @@
     '  ./w$dictionary [filter]     show all stored words',
     '  ./w/net                     explore the semantic network, clusters and inferred patterns',
     '  ./w/conversation [message]  let AEGIS speak, or answer your message',
+    '  ./w -dictionary             mistake dictionary: words that have no definition',
+    '  ./w -net                    the mistake network (its own network)',
     '',
     'extras:  profile   remove <word>   export   help',
     'short forms also work: add, dictionary, net, conversation'
@@ -557,6 +609,7 @@
     'w$dictionary': 'dictionary', dictionary: 'dictionary', dict: 'dictionary',
     'w/net': 'net', net: 'net', network: 'net',
     'w/conversation': 'conversation', conversation: 'conversation', talk: 'conversation', chat: 'conversation',
+    w: 'mistakes', mistakes: 'mistakes',
     profile: 'profile', personality: 'profile',
     remove: 'remove', rm: 'remove', delete: 'remove',
     export: 'export', help: 'help', '?': 'help'
@@ -588,6 +641,7 @@
     if (!words.length) {
       return { ok: false, text: 'Usage: ./w$add <word> [-d "definition"] [-s syn,syn] [-a ant,ant] [-r related,related] [--offline]', view: null };
     }
+    const mk = mistakeStore(state);
     const report = [];
     const added = [];
     for (let wi = 0; wi < words.length; wi++) {
@@ -596,34 +650,59 @@
       const manual = wi === 0
         ? { definitions: opt.def ? [{ text: opt.def }] : [], synonyms: opt.syn, antonyms: opt.ant, associations: opt.rel, source: 'user' }
         : { source: 'user' };
+      const prior = mk.words[w];
       const res = addWord(state, w, manual);
+      const wasMistake = !!prior;
+      if (prior) {
+        addWord(state, w, { phonetic: prior.phonetic, synonyms: prior.synonyms, antonyms: prior.antonyms, associations: prior.associations });
+        delete mk.words[w];
+      }
       let looked = false, found = false;
-      if (!opt.offline && !(wi === 0 && opt.def) && (res.isNew || res.entry.definitions.length === 0)) {
+      if (!opt.offline && state.words[w].definitions.length === 0) {
         looked = true;
         const online = await lookup(w, ctx.fetch);
         if (online) { found = true; addWord(state, w, Object.assign({}, online, { source: 'user' })); }
       }
+      let mistake = false;
+      if (!state.words[w].definitions.length) {
+        const en = state.words[w];
+        delete state.words[w];
+        addWord(mk, w, { phonetic: en.phonetic, synonyms: en.synonyms, antonyms: en.antonyms, associations: en.associations, source: 'user' });
+        mistake = true;
+      }
       added.push(w);
-      report.push({ w, isNew: res.isNew, looked, found });
+      report.push({ w, isNew: res.isNew && !wasMistake, wasMistake, looked, found, mistake });
     }
     if (ctx.save) ctx.save();
     const net = buildNetwork(state);
+    const mnet = buildNetwork(mk, { similar: true });
     const lines = [];
     for (const r of report) {
       if (r.skipped !== undefined) { lines.push('! skipped "' + r.skipped + '" (not a valid word)'); continue; }
-      const en = state.words[r.w];
-      lines.push((r.isNew ? '+ ' : '~ ') + r.w + (en.phonetic ? '  ' + en.phonetic : '') + (r.isNew ? '  (new)' : '  (updated)'));
-      en.definitions.slice(0, 2).forEach((d) => lines.push('    ' + (d.pos ? d.pos + ': ' : '') + trunc(d.text, 110)));
-      if (!en.definitions.length) {
-        lines.push('    no definition yet — add one with: ./w$add ' + r.w + ' -d "…"' + (r.looked && !r.found ? '  (online lookup found nothing)' : ''));
+      if (r.mistake) {
+        const en = mk.words[r.w];
+        lines.push('? ' + r.w + '  → mistake dictionary (no definition' + (r.looked ? ' found' : ' given') + ')');
+        if (en.synonyms.length) lines.push('    synonyms: ' + en.synonyms.slice(0, 8).join(', '));
+        if (en.antonyms.length) lines.push('    antonyms: ' + en.antonyms.slice(0, 6).join(', '));
+        const nb = neighborsOf(mnet, r.w).slice().sort((x, y) => y.edge.weight - x.edge.weight).slice(0, 6);
+        if (nb.length) lines.push('    links: ' + nb.map((x) => x.id + ' (' + x.edge.kind + ')').join(', '));
+        const sug = suggest(state, r.w);
+        if (sug.length) lines.push('    did you mean: ' + sug.join(', ') + '?');
+        lines.push('    give it a meaning: ./w$add ' + r.w + ' -d "…"   ·   see them: ./w -dictionary, ./w -net');
+        continue;
       }
+      const en = state.words[r.w];
+      lines.push((r.isNew ? '+ ' : '~ ') + r.w + (en.phonetic ? '  ' + en.phonetic : '') +
+        (r.wasMistake ? '  (moved out of the mistake dictionary)' : r.isNew ? '  (new)' : '  (updated)'));
+      en.definitions.slice(0, 2).forEach((d) => lines.push('    ' + (d.pos ? d.pos + ': ' : '') + trunc(d.text, 110)));
       if (en.synonyms.length) lines.push('    synonyms: ' + en.synonyms.slice(0, 8).join(', '));
       if (en.antonyms.length) lines.push('    antonyms: ' + en.antonyms.slice(0, 6).join(', '));
       const nb = neighborsOf(net, r.w).slice().sort((x, y) => y.edge.weight - x.edge.weight).slice(0, 6);
       lines.push('    links: ' + (nb.length ? nb.map((x) => x.id + ' (' + x.edge.kind + ')').join(', ') : 'none yet — the network grows as related words arrive'));
       lines.push('    reference: ' + cambridgeUrl(r.w));
     }
-    return { ok: added.length > 0, text: lines.join('\n'), view: 'net', added };
+    const anyMain = report.some((r) => r.w && !r.mistake);
+    return { ok: added.length > 0, text: lines.join('\n'), view: anyMain ? 'net' : 'mistake-net', added };
   }
 
   function cmdDictionary(state, rest) {
@@ -638,15 +717,18 @@
       const d = state.words[id].definitions[0];
       lines.push('  ' + id.padEnd(16) + (d ? (d.pos ? '[' + d.pos + '] ' : '') + trunc(d.text, 70) : '(no definition yet)'));
     }
+    const nm = Object.keys(state.mistakes || {}).length;
+    if (nm) lines.push('', nm + ' word' + (nm === 1 ? '' : 's') + ' without a definition: ./w -dictionary');
     return { ok: true, view: 'dictionary', text: lines.join('\n') };
   }
 
-  function cmdNet(state) {
-    const net = buildNetwork(state);
+  function cmdNet(state, o) {
+    o = o || {};
+    const net = buildNetwork(state, o.similar ? { similar: true } : {});
     const s = net.stats;
-    if (!s.words) return { ok: true, view: 'net', text: 'The network is empty. Add words with: ./w$add <word>' };
+    if (!s.words) return { ok: true, view: o.view || 'net', text: o.empty || 'The network is empty. Add words with: ./w$add <word>' };
     const L = [];
-    L.push('Semantic network — ' + s.words + ' words, ' + s.ghosts + ' bridging words, ' + s.connections + ' connections (density ' + s.density + ')');
+    L.push((o.title || 'Semantic network') + ' — ' + s.words + ' words, ' + s.ghosts + ' bridging words, ' + s.connections + ' connections (density ' + s.density + ')');
     L.push('');
     L.push('Clusters:');
     net.clusters.filter((c) => c.members.length > 1).forEach((c, i) => {
@@ -671,7 +753,31 @@
       const nb = neighborsOf(net, n.id).filter((x) => x.edge.kind !== 'inferred');
       L.push('  ' + n.id + ' → ' + (nb.length ? nb.map((x) => x.id + ' (' + x.edge.kind + ')').join(', ') : '—'));
     }
-    return { ok: true, view: 'net', text: L.join('\n') };
+    return { ok: true, view: o.view || 'net', text: L.join('\n') };
+  }
+
+  function cmdMistakes(state, rest) {
+    const parts = String(rest || '').trim().split(/\s+/);
+    const mode = (parts[0] || '').toLowerCase().replace(/^-+/, '');
+    const mk = mistakeStore(state);
+    if (mode === 'net' || mode === 'network') {
+      return cmdNet(mk, { title: 'Mistake network', view: 'mistake-net', similar: true, empty: 'The mistake dictionary is empty. Words added without a definition end up here.' });
+    }
+    if (mode === 'dictionary' || mode === 'dict') {
+      const filter = norm(parts.slice(1).join(' '));
+      const ids = Object.keys(mk.words).sort().filter((id) => !filter || id.includes(filter));
+      if (!ids.length) return { ok: true, view: 'mistake-dictionary', text: Object.keys(mk.words).length ? 'No mistakes match "' + parts.slice(1).join(' ') + '".' : 'The mistake dictionary is empty. Words added without a definition end up here.' };
+      const lines = ['Mistake dictionary — ' + ids.length + (filter ? ' matching' : '') + ' word' + (ids.length === 1 ? '' : 's') + ' without a definition'];
+      for (const id of ids) {
+        const en = mk.words[id];
+        const rel = en.synonyms.concat(en.antonyms, en.associations).slice(0, 4).join(', ');
+        const sug = suggest(state, id);
+        lines.push('  ' + id.padEnd(16) + (rel ? 'related: ' + rel : 'no relations yet') + (sug.length ? '   · did you mean: ' + sug.join(', ') + '?' : ''));
+      }
+      lines.push('', 'Give one a meaning with: ./w$add <word> -d "…"');
+      return { ok: true, view: 'mistake-dictionary', text: lines.join('\n') };
+    }
+    return { ok: false, view: null, text: 'Usage: ./w -dictionary   (words without a definition)\n       ./w -net          (their own network)' };
   }
 
   function cmdProfile(state) {
@@ -700,6 +806,7 @@
         case 'add': return await cmdAdd(state, rest, ctx);
         case 'dictionary': return cmdDictionary(state, rest);
         case 'net': return cmdNet(state);
+        case 'mistakes': return cmdMistakes(state, rest);
         case 'profile': return cmdProfile(state);
         case 'conversation': {
           const net = buildNetwork(state);
@@ -711,7 +818,7 @@
           if (!rest) return { ok: false, text: 'Usage: remove <word>', view: null };
           const ok = removeWord(state, rest);
           if (ok && ctx.save) ctx.save();
-          return { ok, view: 'net', text: ok ? '− removed ' + norm(rest) : '"' + rest + '" is not in the dictionary.' };
+          return { ok, view: 'net', text: ok ? '− removed ' + norm(rest) : '"' + rest + '" is not in either dictionary.' };
         }
         case 'export': return { ok: true, view: null, text: JSON.stringify(state, null, 2) };
         default: return { ok: true, text: HELP, view: null };
@@ -722,9 +829,9 @@
   }
 
   return {
-    version: '1.0.0', HELP,
+    version: '1.1.0', HELP,
     norm, tokens, stem, cambridgeUrl,
-    emptyState, addWord, removeWord, importState, lookup,
+    emptyState, addWord, removeWord, importState, lookup, suggest,
     buildNetwork, neighborsOf, shortestPath, personality, speak, reply, runCommand
   };
 });
