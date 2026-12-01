@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# ./w-net — network of the words that have no definition
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec node "$DIR/bin/aegis.js" w -net "$@"
