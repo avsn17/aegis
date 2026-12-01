@@ -1,248 +1,160 @@
-# aegis
-AEGIS is an experimental language and cognition research project exploring how meaning, relationships, patterns and linguistic identity can emerge from interconnected information.
+<div align="center">
 
-# AEGIS
+# aegis
 ### Adaptive Emergent Graph & Intelligence System
 
 **An experimental framework exploring emergent linguistic identity through semantic networks, pattern recognition, and evolving relationships between words.**
+
+*From individual words to relationships. From relationships to patterns. From patterns to emergent linguistic structures.*
+
+[Quick Start](#quick-start--deployment) • [Commands](#commands--usage) • [How It Works](#how-it-works) • [Architecture](#system-architecture) • [Roadmap](#development-roadmap)
+
+</div>
 
 ---
 
 ## Overview
 
-AEGIS is an experimental language and cognition research project exploring how meaning, relationships, patterns and linguistic identity can emerge from interconnected information.
+AEGIS is an experimental language and cognition research project investigating how **meaning, patterns, and a recognizable linguistic identity** can emerge from interconnected information.
 
-At its core, AEGIS builds an evolving semantic network from words introduced by the user. Each word becomes a new element within a growing structure of definitions, associations, contexts and semantic relationships.
+Rather than treating words as isolated entries in a static dictionary, AEGIS builds an evolving semantic graph from user-provided vocabulary. As words link through definitions, synonyms, antonyms, and shared context, larger clusters and structural patterns appear—forming the foundation for an evolving **linguistic personality** that generates original sentences and conversations.
 
-Rather than treating words as isolated entries in a dictionary, AEGIS investigates how their connections can create larger structures and reveal patterns that are not immediately visible.
+### The Core Research Question
+> **How can relationships between individual pieces of information develop into complex structures that exhibit patterns, meaning, and a recognizable linguistic identity?**
 
-As the network expands, it develops an increasingly complex linguistic structure. This structure serves as the foundation for an evolving linguistic personality, which AEGIS uses to generate original sentences and conversations.
-
-## Concept
-
-The central idea behind AEGIS is that meaning can be explored through relationships.
-
-A single word has a definition, but its connections to other words can reveal additional layers of meaning. These relationships can form clusters, patterns, associations and structures that evolve as new information is introduced.
-
-AEGIS makes these relationships observable through an interactive semantic network.
-
-The project explores several interconnected research directions:
-
-- Semantic relationships and associative structures.
-- Pattern recognition and emergent organization.
-- Language development through interconnected information.
-- The relationship between human cognition and artificial language systems.
-- The emergence of a recognizable linguistic identity.
-
-## Experimental Approach: Sudoku & Subconscious Pattern Recognition
-
-One possible research approach within AEGIS draws inspiration from the way humans solve Sudoku.
-
-When playing Sudoku, people do not always consciously calculate every possibility. They often recognize patterns, intuitively identify relationships, eliminate contradictions and develop an understanding of the puzzle through a combination of conscious reasoning and less deliberate cognitive processes.
-
-AEGIS investigates whether comparable principles can be deconstructed and explored within language.
-
-Instead of numbers and Sudoku fields, the system works with words and semantic relationships.
-
-The objective is to examine how individual elements interact, how patterns emerge from their relationships and how a larger structure can develop from seemingly independent pieces of information.
-
-**Sudoku is one experimental model within AEGIS, not the defining principle of the entire project.**
-
-Other approaches to cognition, association, semantic analysis and pattern recognition can be explored independently or combined.
-
-## Core Features
-
-### 1. Personal Dictionary
-
-A continuously expanding collection of user-provided words.
-
-Each entry can become part of the larger semantic structure.
-
-### 2. Semantic Network
-
-A dynamic network connecting words through:
-
-- Definitions
-- Synonyms and antonyms
-- Associations
-- Contextual relationships
-- Semantic similarities
-- Discovered patterns
-
-The network should be interactively accessible and visualized through the AEGIS web interface.
-
-### 3. Pattern Exploration
-
-AEGIS investigates how relationships between words form larger structures.
-
-The goal is to identify recurring patterns, clusters, connections and possible emergent properties.
-
-### 4. Linguistic Personality
-
-As the semantic network develops, AEGIS builds an evolving linguistic profile based on its accumulated vocabulary and relationships.
-
-This profile influences its language generation and conversational behavior.
-
-### 5. Conversation Engine
-
-AEGIS uses its evolving linguistic structure to generate original sentences, express ideas and engage in conversations.
-
-The objective is to make generated language reflect the characteristics of the accumulated semantic network.
-
-### 6. Interactive Visualization
-
-The semantic network should be accessible through a web interface hosted on Vercel.
-
-Users should be able to observe how individual words connect, how the network expands and how its structure changes over time.
+AEGIS is designed as an open, adaptable sandbox rather than a rigid model. It explores:
+- **Semantic & Associative Structures:** How multi-layered word connections create emergent context.
+- **Subconscious Pattern Recognition:** How hidden relationships can be inferred without brute-force calculation.
+- **Emergent Linguistic Identity:** How vocabulary density and relational contrast shape an artificial system's voice.
 
 ---
 
-## Core Commands
+## Experimental Approach: The Sudoku Model
 
-AEGIS is designed around four primary operations:
+One research model within AEGIS draws inspiration from how humans solve **Sudoku**:
 
-| Command | Function |
-|---|---|
-| `./w$add` | Add a word to the personal dictionary. |
-| `./w$dictionary` | Display all stored words. |
-| `./w/net` | Display and explore the semantic network. |
-| `./w/conversation` | Generate original sentences and conversations. |
+1. **Intuitive Constraint Resolution:** Humans rarely calculate every numerical permutation in Sudoku. Instead, they spot patterns, identify structural relationships, eliminate contradictions, and infer missing values through a blend of conscious logic and subconscious pattern recognition.
+2. **Linguistic Application:** AEGIS applies similar constraint principles to language. Instead of numbers on a grid, it analyzes words and semantic edges—identifying structural gaps and proposing dashed **inferred links** between unconnected words that share multiple neighbors.
 
-These commands define the conceptual interface of the system and can be implemented through a CLI, web interface or API.
+> **Note:** Sudoku is one experimental model within AEGIS, not the defining principle of the entire project. Other cognitive, statistical, and graph-based approaches can be explored independently or combined.
 
-## Architecture
+---
 
-The project is intended to use GitHub for source control and Vercel for hosting the interactive application.
+## Quick Start & Deployment
 
-Planned architecture:
+### Local Setup
+```bash
+npm start                      # Launch web interface at http://localhost:3000
+node bin/aegis.js seed         # Load 13 starter words into data/aegis.json
+node bin/aegis.js net          # Inspect the semantic network, clusters & inferred links
+node bin/aegis.js              # Launch the interactive shell (./w)
+npm test                       # Run offline smoke tests
+```
+
+### Deploy on Vercel
+1. Push this repository to GitHub.
+2. In Vercel, select **Add New → Project** and import the repository.
+3. Keep the Framework Preset set to **Other** and leave build settings empty (`vercel.json` serves `public/` automatically).
+4. Click **Deploy**. *(In the web app, words are stored in the visitor's browser via `localStorage`; use **Export / Import** to back them up or sync with the CLI).*
+
+---
+
+## Commands & Usage
+
+AEGIS can be operated through the **Web Console**, the **Interactive Shell (`./w`)**, or directly in your **Terminal**.
+
+### Command Reference
+
+| Conceptual Command | CLI Short Form | Description |
+| :--- | :--- | :--- |
+| `./w$add <word> [-d "def"] [-s syn] [-a ant] [-r rel]` | `./w add <word> ...` | Add a word to the dictionary. Fetches definitions online unless `-d` is provided. |
+| `./w$dictionary [filter]` | `./w dictionary [filter]` | Display all stored words in the personal dictionary. |
+| `./w/net` | `./w net` | Explore the semantic network, clusters, and inferred patterns. |
+| `./w/conversation [message]` | `./w conversation [message]` | Generate original sentences or reply to a prompt via network walks. |
+| `./w -dictionary [filter]` | `./w mistakes dictionary [filter]` | View the **Mistake Dictionary** (words stored without a definition). |
+| `./w -net` | `./w mistakes net` | View the separate network formed by undefined words. |
+
+### Example Workflow
+```bash
+# 1. Add words with custom relations (or omit -d to fetch definitions automatically)
+./w add emergence -s complexity,pattern -r system,cognition
+./w add pattern -d "A recurring structure or relationship" -s structure,order
+./w add chaos -a order,pattern
+
+# 2. Explore the resulting graph and inferred connections
+./w net
+
+# 3. Converse with AEGIS using its accumulated vocabulary
+./w conversation "How does pattern relate to emergence?"
+```
+
+> **Terminal / Bash Tip:** Both the Web Console and the Interactive Shell (`./w`) accept every conceptual command exactly as typed. In a standard Bash terminal, `./w -dictionary` and `./w -net` work directly, while commands containing `$` should either use the CLI short form (`./w add ...`) or be wrapped in single quotes (`'./w$add ...'`) so Bash does not expand `$add` as a variable.
+
+---
+
+## How It Works
+
+### 1. Semantic Network & Bridging Nodes
+Words connect through explicit user tags (synonyms, antonyms, associations) as well as implicit text analysis (shared vocabulary across definitions and words referenced inside other definitions). When multiple entries point to an external word that is not yet in your dictionary, AEGIS renders it as a **hollow bridging node** until you define it.
+
+### 2. The Mistake Dictionary
+If a word is added without a definition (none supplied via `-d` and none found online), AEGIS routes it to the **Mistake Dictionary** rather than polluting the main graph:
+- Its dedicated network links words via supplied relations and spelling similarity, offering *"did you mean"* suggestions against the main dictionary.
+- Defining the word later (`./w add <word> -d "..."`) automatically promotes it into the main semantic network.
+- Toggle between **Main** and **Mistakes** views anytime in the web UI.
+
+### 3. Pattern Exploration & Clustering
+- **Weighted Label Propagation:** Automatically groups tightly connected words into semantic clusters.
+- **Sudoku-Style Constraint Pass:** Scans for structural triangles and proposes dashed *inferred* links between unconnected words that share at least two neighbors.
+
+### 4. Personality & Conversation Engine
+- **Evolving Linguistic Profile:** Dynamically calculated from vocabulary size, average word length, recurring definition themes, synonym-to-antonym contrast, and overall network density. This profile governs which relations AEGIS favors and how frequently it asks questions.
+- **Network-Walk Generation:** When conversing, AEGIS matches words from your input to entry nodes in the graph and performs a weighted walk—translating semantic edges into original sentences.
+
+---
+
+## System Architecture
 
 ```text
 AEGIS
-│
 ├── Dictionary
-│   └── User-provided words
-│
+│   ├── Personal Dictionary       # Defined vocabulary entries
+│   └── Mistake Dictionary        # Undefined entries & spelling-similarity graph
 ├── Semantic Engine
-│   ├── Definitions
-│   ├── Associations
-│   └── Relationships
-│
+│   ├── Definitions               # Free Dictionary API + Cambridge Dictionary links
+│   ├── Explicit Relations        # Synonyms, antonyms & custom associations
+│   └── Implicit Links            # Shared definition tokens & hollow bridging nodes
 ├── Network Engine
-│   ├── Nodes
-│   ├── Connections
-│   └── Pattern Analysis
-│
-├── Personality Engine
-│   └── Evolving linguistic profile
-│
-├── Conversation Engine
-│   └── Original language generation
-│
-└── Web Interface
-    ├── Dictionary
-    ├── Semantic Network
-    ├── Network Visualization
-    └── Conversation
+│   ├── Graph Core                # Nodes & weighted relationship edges
+│   ├── Clustering                # Weighted label propagation
+│   └── Pattern Inference         # Sudoku-inspired neighbor constraint pass
+├── Personality Engine            # Live linguistic metrics & behavioral weights
+├── Conversation Engine           # Weighted graph walks & prompt response
+└── Web Interface                 # Vercel-hosted interactive graph & CLI console
 ```
 
-## Dictionary Reference
+### Stack & References
+- **Runtime & Hosting:** Node.js CLI/Shell + Static Web UI hosted on **Vercel** (source on **GitHub**).
+- **Linguistic Data:** Definitions retrieved via the **Free Dictionary API**, with every entry linking directly to the **Cambridge Dictionary** for deeper reference.
 
-The Cambridge Dictionary is intended as an initial linguistic reference for definitions and word meanings.
-
-Additional linguistic resources and semantic data sources may be integrated as the project develops.
-
-External dictionary integrations will depend on available APIs, licensing and permitted access.
-
-## Technology
-
-Planned technologies and infrastructure:
-
-- **GitHub** — Source code, version control and collaboration.
-- **Vercel** — Hosting and deployment of the interactive web application.
-- **Semantic Analysis** — Understanding word meanings and relationships.
-- **Knowledge Graphs** — Representing words and their connections.
-- **Interactive Visualization** — Exploring the evolving network.
-- **Language Generation** — Producing sentences and conversations.
+---
 
 ## Development Roadmap
 
-- [ ] Establish the initial AEGIS project structure.
-- [ ] Implement the personal dictionary.
-- [ ] Implement word addition and retrieval.
-- [ ] Integrate a dictionary reference source.
-- [ ] Develop the semantic relationship engine.
-- [ ] Build the network structure.
-- [ ] Create interactive network visualization.
-- [ ] Develop the linguistic personality engine.
-- [ ] Implement the conversation engine.
-- [ ] Connect all four core commands.
-- [ ] Deploy the application through Vercel.
-- [ ] Explore and compare different approaches to pattern recognition and emergent linguistic structures.
-
-## Research Question
-
-**How can relationships between individual pieces of information develop into complex structures that exhibit patterns, meaning and a recognizable linguistic identity?**
-
-AEGIS is an open experimental framework for exploring this question.
-
-It does not assume that one particular theory of cognition, one algorithm or one approach to language is sufficient. Its architecture and research direction should remain adaptable as new ideas and methods emerge.
+- [x] Establish initial AEGIS project structure and interactive shell (`./w`)
+- [x] Implement Personal Dictionary and Mistake Dictionary routing
+- [x] Integrate Free Dictionary API & Cambridge Dictionary reference links
+- [x] Build Semantic Relationship Engine (explicit tags, shared tokens & bridging nodes)
+- [x] Implement weighted label propagation and Sudoku-style link inference
+- [x] Develop Linguistic Personality & Network-Walk Conversation Engines
+- [x] Connect all primary and mistake-dictionary commands across CLI and Web
+- [x] Create interactive network visualization and Vercel deployment configuration
+- [ ] Explore alternative pattern-recognition models (e.g., vector embeddings, centrality metrics)
+- [ ] Add timeline playback to observe network emergence step by step
 
 ---
 
-## Vision
+<div align="center">
+  <sub><strong>AEGIS</strong> — An exploration of language, cognition, and emergence.</sub>
+</div>
 
-AEGIS aims to explore the transition from isolated information to interconnected meaning.
-
-It is not simply a dictionary, a chatbot or a static knowledge graph. It is an evolving system in which accumulated words and their relationships form the basis for further exploration, analysis and language generation.
-
-**From individual words to relationships.  
-From relationships to patterns.  
-From patterns to emergent linguistic structures.**
-
----
-
-*AEGIS — An exploration of language, cognition and emergence.*
-
-<!-- aegis-quickstart -->
-## Quick start
-
-```bash
-npm start                      # web app at http://localhost:3000
-node bin/aegis.js seed         # load 13 starter words into data/aegis.json
-node bin/aegis.js net          # semantic network, clusters and inferred patterns
-node bin/aegis.js              # interactive shell
-npm test                       # offline smoke test
-```
-
-| Command | CLI short form | Function |
-|---|---|---|
-| `./w$add <word> [-d "definition"] [-s syn,syn] [-a ant,ant] [-r related,related]` | `add` | Add a word (definitions are looked up online unless `-d` is given). |
-| `./w$dictionary [filter]` | `dictionary` | Display all stored words. |
-| `./w/net` | `net` | Display and explore the semantic network. |
-| `./w/conversation [message]` | `conversation` | Generate sentences or answer a message. |
-| `./w -dictionary` | `mistakes dictionary` | Show the **mistake dictionary**: words that have no definition. |
-| `./w -net` | `mistakes net` | Show the mistake dictionary's own network. |
-
-A word added without a definition (none given and none found online) goes to the mistake dictionary instead of the main one. Its network links words by the synonyms, antonyms and relations you gave them, plus similar spelling, and suggests close dictionary words ("did you mean"). Give a word a meaning with `./w$add word -d "…"` and it moves to the main dictionary. In the web app, use the **Main / Mistakes** switch above the graph.
-
-In a terminal, `./w -dictionary` and `./w -net` work as typed (the repo contains a `w` launcher). For the others, use the short forms (`./w add meaning`, `./w net`) or quote the literal form, because bash expands `$add`.
-The web console and the interactive shell (`./w`) accept every form as typed.
-
-### How it works
-
-- **Network**: words connect through synonyms, antonyms, associations, shared definition vocabulary and words mentioned in each other's definitions. Words that several entries point to, but that are not yet in the dictionary, appear as hollow bridging nodes.
-- **Pattern exploration**: clusters come from weighted label propagation. A Sudoku-style constraint pass proposes dashed *inferred* links between unconnected words that share at least two neighbours.
-- **Linguistic personality**: derived from vocabulary size, word length, recurring definition themes, contrast between synonyms and antonyms, and network density. It sets how often AEGIS asks questions and which relations it prefers.
-- **Conversation**: a walk through the network turns relations into original sentences; replies start from the words found in your message.
-- **Dictionary reference**: definitions come from the Free Dictionary API; every entry links to the Cambridge Dictionary, which has no open API.
-
-### Deploy on Vercel
-
-1. Push this repo to GitHub.
-2. In Vercel choose **Add New → Project**, import the repo, keep the framework preset **Other**, leave the build settings empty (`vercel.json` already serves `public/`).
-3. Deploy. Words live in each visitor's browser (localStorage); use Export / Import to move them or to share them with the CLI.
-<!-- /aegis-quickstart -->
-
-### Words without a definition
-
-`./w-dictionary [filter]` lists every word that has no definition, and `./w-net` shows the network built from those words. In the web console the same commands work as typed.
