@@ -517,6 +517,187 @@
 
   const graph = new Graph($('net'));
 
+  // AEGIS_3D_VIEW — optional renderer; original network data stays untouched.
+  (function install3DView() {
+    const canvas = $('net');
+    const wrap = $('canvas-wrap');
+    let enabled = false;
+    let renderer = null;
+    let loading = null;
+    let revision = 0;
+
+    if (getComputedStyle(wrap).position === 'static') {
+      wrap.style.position = 'relative';
+    }
+
+    const host = document.createElement('div');
+    host.id = 'net-3d';
+    host.style.cssText =
+      'position:absolute;inset:0;display:none;overflow:hidden;z-index:1';
+    wrap.insertBefore(host, canvas);
+
+    // Keep existing empty-state and tooltip overlays above the 3D canvas.
+    [$('empty'), $('tooltip')].forEach(el => {
+      el.style.zIndex = '2';
+    });
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = '3D view';
+    button.setAttribute('aria-pressed', 'false');
+    button.title = 'Switch between the original 2D network and a 3D network';
+    $('toggle-inferred').closest('label').before(button);
+
+    const help = document.createElement('p');
+    help.className = 'muted small';
+    help.textContent =
+      '3D: drag background to orbit, scroll to zoom, right-drag to pan, ' +
+      'drag a word to move it, click to inspect, double-click background to fit.';
+    help.hidden = true;
+    $('legend').after(help);
+
+    function loadLibrary() {
+      if (window.ForceGraph3D) return Promise.resolve();
+      if (!loading) {
+        loading = new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'vendor/3d-force-graph.min.js';
+          script.onload = () => {
+            if (window.ForceGraph3D) resolve();
+            else reject(new Error('3D library did not initialize.'));
+          };
+          script.onerror = () => reject(new Error('Could not load the 3D library.'));
+          document.head.appendChild(script);
+        }).catch(error => {
+          loading = null;
+          throw error;
+        });
+      }
+      return loading;
+    }
+
+    function size() {
+      if (!renderer || !enabled) return;
+      renderer.width(Math.max(100, wrap.clientWidth));
+      renderer.height(Math.max(100, wrap.clientHeight));
+    }
+
+    function sync() {
+      if (!renderer || !enabled) return;
+      // The 3D library mutates its data, so always supply copies.
+      renderer.graphData({
+        nodes: graph.nodes.map(node => ({ ...node })),
+        links: graph.visibleEdges().map(edge => ({ ...edge }))
+      });
+      renderer.backgroundColor(graph.theme.bg);
+      size();
+    }
+
+    function createRenderer() {
+      renderer = window.ForceGraph3D()(host)
+        .numDimensions(3)
+        .nodeId('id')
+        .nodeLabel(node => {
+          const label = document.createElement('span');
+          label.textContent = node.id;
+          label.style.cssText =
+            'background:#15171c;color:white;padding:5px 8px;border-radius:4px';
+          return label;
+        })
+        .nodeColor(node => {
+          if (node.id === graph.selected) return '#f4c542';
+          if (node.kind === 'ghost') return '#8b92a5';
+          return 'hsl(' + ((215 + node.cluster * 47) % 360) + ',62%,58%)';
+        })
+        .nodeVal(node => node.kind === 'ghost'
+          ? 1 : 2 + Math.min(8, Number(node.strength) || 0))
+        .linkColor(edge => EDGE_COLORS[edge.kind] || '#8b92a5')
+        .linkWidth(edge => edge.kind === 'inferred'
+          ? 0.4 : 0.6 + Math.min(3, Number(edge.weight) || 1) * 0.4)
+        .linkOpacity(0.65)
+        .onNodeClick(node => {
+          graph.select(graph.selected === node.id ? null : node.id);
+        })
+        .onBackgroundClick(() => graph.select(null));
+
+      host.addEventListener('dblclick', event => {
+        if (event.target.tagName === 'CANVAS') renderer.zoomToFit(500, 35);
+      });
+    }
+
+    const originalSetData = graph.setData.bind(graph);
+    graph.setData = data => {
+      originalSetData(data);
+      sync();
+    };
+
+    const originalTheme = graph.refreshTheme.bind(graph);
+    graph.refreshTheme = () => {
+      originalTheme();
+      if (renderer) renderer.backgroundColor(graph.theme.bg);
+    };
+
+    const originalSelect = graph.select.bind(graph);
+    graph.select = id => {
+      originalSelect(id);
+      if (renderer) renderer.nodeColor(renderer.nodeColor());
+    };
+
+    // Stop the original simulation/render work while viewing 3D.
+    const originalFrame = graph.frame.bind(graph);
+    graph.frame = () => {
+      if (!enabled) originalFrame();
+    };
+
+    $('toggle-inferred').addEventListener('change', sync);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(size).observe(wrap);
+    } else {
+      window.addEventListener('resize', size);
+    }
+
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      const request = ++revision;
+      try {
+        if (!enabled) {
+          await loadLibrary();
+          enabled = true;
+          host.style.display = 'block';
+          canvas.style.visibility = 'hidden';
+          $('tooltip').hidden = true;
+          if (!renderer) createRenderer();
+          renderer.resumeAnimation();
+          sync();
+          setTimeout(() => {
+            if (enabled && revision === request) {
+              renderer.zoomToFit(600, 35);
+            }
+          }, 700);
+        } else {
+          enabled = false;
+          renderer.pauseAnimation();
+          host.style.display = 'none';
+          canvas.style.visibility = '';
+          graph.resize();
+        }
+      } catch (error) {
+        enabled = false;
+        if (renderer) renderer.pauseAnimation();
+        host.style.display = 'none';
+        canvas.style.visibility = '';
+        print('3D view unavailable: ' + error.message, 'err');
+      } finally {
+        button.textContent = enabled ? '2D view' : '3D view';
+        button.setAttribute('aria-pressed', String(enabled));
+        help.hidden = !enabled;
+        button.disabled = false;
+      }
+    });
+  })();
+
+
   // legend
   (function buildLegend() {
     const box = $('legend');
