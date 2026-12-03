@@ -589,20 +589,36 @@
   }
 
   // ---------------------------------------------------------------- commands
+
   const HELP = [
-    'AEGIS — Adaptive Emergent Graph & Intelligence System',
+    'AEGIS — Command guide',
     '',
-    '  ./w$add <word> [more words] [-d "definition"] [-s syn,syn] [-a ant,ant] [-r related,related] [--offline]',
-    '        add words to the personal dictionary (definitions are looked up online unless you give -d)',
-    '  ./w$dictionary [filter]     show all stored words',
-    '  ./w/net                     explore the semantic network, clusters and inferred patterns',
-    '  ./w/conversation [message]  let AEGIS speak, or answer your message',
-    '  ./w -dictionary             mistake dictionary: words that have no definition',
-    '  ./w -net                    the mistake network (its own network)',
+    ...[
+      ['Command', 'Purpose'],
+      ['-------', '-------'],
+      ['./w$add <word>', 'Add a word; look up its definition.'],
+      ['./w$add <word> -d "meaning"', 'Supply your own definition.'],
+      ['./w$dictionary [filter]', 'List or filter stored words.'],
+      ['./w/net', 'Explore the semantic network.'],
+      ['./w$definition <word1> <word2>', 'Explain a connection and its evidence.'],
+      ['./w -dictionary', 'List words without definitions.'],
+      ['./w -net', 'Explore their separate network.'],
+      ['./w/conversation [message]', 'Generate a message or chat.'],
+      ['profile', 'View the linguistic profile.'],
+      ['remove <word>', 'Delete a word.'],
+      ['export', 'Print dictionary JSON.'],
+      ['help or ?', 'Show this guide.']
+    ].map(([command, purpose]) => command.padEnd(34) + '| ' + purpose),
     '',
-    '  ./w$definition <word1> <word2>  explain a connection',
-    'extras:  profile   remove <word>   export   help',
-    'short forms also work: add, dictionary, net, conversation'
+    'Add options:',
+    '  -s synonyms  ·  -a antonyms  ·  -r related words',
+    '  --offline skips the online lookup.',
+    '  Separate list items with commas, without spaces.',
+    '  Definition and relationship options apply to the first word added.',
+    '',
+    '<word> = required; [filter/message] = optional.',
+    'Quote multi-word entries and definitions.',
+    'Use the Export button to download a backup before Reset.'
   ].join('\n');
 
   const ALIASES = {
