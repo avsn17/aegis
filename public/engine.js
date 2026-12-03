@@ -797,103 +797,161 @@
   }
 
 
+
   function cmdDefinition(state, rest) {
     const args = splitArgs(rest).map(norm);
-    if (args.length !== 2 || args.some(x => !x)) {
-      return {
-        ok: false, view: null,
-        text: 'Usage: ./w$definition <word1> <word2>\nUse quotes for multi-word entries.'
-      };
+    const answer = (text, ok = true) => ({ ok, view: null, text });
+
+    if (args.length !== 2 || args.some(word => !word)) {
+      return answer(
+        'Choose two words to explain their connection.\n\n' +
+        'Usage: ./w$definition <first word> <second word>\n' +
+        'Put multi-word entries inside quotation marks.',
+        false
+      );
     }
 
     const [a, b] = args;
+    if (a === b) return answer('Choose two different words to compare.');
+
     const net = buildNetwork(state, { similar: true });
+    const ids = new Set(net.nodes.map(node => node.id));
+    const missing = args.filter(word => !ids.has(word));
+    if (missing.length) {
+      return answer(
+        'I cannot compare these words yet.\n\n' +
+        'Not in this network: ' + missing.join(', ') +
+        '.\nCheck the spelling or add the missing words first.',
+        false
+      );
+    }
+
     const edge = net.edges.find(e =>
       (e.source === a && e.target === b) ||
       (e.source === b && e.target === a)
     );
-    const result = text => ({ ok: true, view: null, text });
 
-    if (a === b) return result('Choose two different words.');
-    const ids = new Set(net.nodes.map(n => n.id));
-    const missing = args.filter(id => !ids.has(id));
-    if (missing.length) {
-      return {
-        ok: false, view: null,
-        text: 'Not in this network: ' + missing.join(', ')
-      };
-    }
     if (!edge) {
-      return result('No direct connection between "' + a + '" and "' + b +
-        '" in the generated network. This does not prove they are unrelated.');
+      return answer(
+        a + ' ↔ ' + b + '\n\n' +
+        'There is no direct link between these words in the generated network.\n' +
+        'That does not mean they are unrelated; the current dictionary ' +
+        'may not contain enough evidence to connect them.'
+      );
     }
 
     const kinds = edge.kinds || [edge.kind];
-    const stored = kinds.filter(k =>
-      ['synonym', 'antonym', 'association', 'shared'].includes(k));
-    const derived = kinds.filter(k =>
-      ['definition', 'meaning', 'similar'].includes(k));
-    const lines = [
-      a + ' ↔ ' + b,
-      'Relationship types: ' + kinds.join(', '),
-      'Status: ' + (
-        edge.kind === 'inferred' ? 'INFERRED — candidate, not confirmed' :
-        stored.length && derived.length ? 'STORED + TEXT-DERIVED' :
-        stored.length ? 'STORED — explicit in dictionary data, not independently verified' :
-        'TEXT-DERIVED — algorithmic, not a confirmed semantic relationship'
-      )
-    ];
+    const reasons = [];
 
     for (const [from, to] of [[a, b], [b, a]]) {
       const entry = state.words[from];
       if (!entry) continue;
-      for (const [field, label] of [
-        ['synonyms', 'synonym'],
-        ['antonyms', 'antonym'],
-        ['associations', 'association']
+      for (const [field, description] of [
+        ['synonyms', 'a synonym: a word with a similar meaning'],
+        ['antonyms', 'an antonym: a word with an opposite meaning'],
+        ['associations', 'a related word, without specifying the relationship']
       ]) {
         if ((entry[field] || []).includes(to)) {
-          lines.push('Evidence: "' + from + '" lists "' + to +
-            '" as a ' + label + '.');
+          reasons.push('The entry for "' + from + '" lists "' + to +
+            '" as ' + description + '.');
         }
       }
     }
 
-    if (kinds.includes('definition') && edge.note) {
-      lines.push('Definition/example match: ' + edge.note +
-        ' (stem-based matching).');
+    if (kinds.includes('definition')) {
+      reasons.push(
+        (edge.note
+          ? 'The text match is: ' + edge.note + '.'
+          : 'One word appears in the other word’s definition or example.') +
+        ' The matcher compares word stems, so word forms may differ.'
+      );
     }
-    if (kinds.includes('meaning') && Array.isArray(edge.shared)) {
-      lines.push('Shared definition/example vocabulary: ' +
-        edge.shared.join(', ') + '.');
+
+    if (kinds.includes('meaning')) {
+      const shared = Array.isArray(edge.shared) ? edge.shared : [];
+      reasons.push(
+        'Their definitions or examples use overlapping vocabulary' +
+        (shared.length ? ': ' + shared.join(', ') : '') + '.' +
+        ' This suggests a shared topic; it does not prove the words mean the same thing.'
+      );
     }
+
     if (kinds.includes('shared')) {
-      lines.push('Bridging word: this entry is absent from the dictionary ' +
-        'but is referenced by at least two stored words.');
-    }
-    if (kinds.includes('similar')) {
-      lines.push('Spelling evidence: both entries have at least four ' +
-        'characters and edit distance is at most two.');
-      lines.push('Similar spelling does not establish similar meaning.');
-    }
-    if (kinds.includes('inferred') && Array.isArray(edge.via)) {
-      lines.push('Common neighbors: ' + edge.via.join(', ') + '.');
-      lines.push('Rule: an otherwise unconnected pair with at least two ' +
-        'common neighbors can become a candidate.');
-      lines.push('This is structural evidence, not proof of meaning.');
+      reasons.push(
+        'One endpoint is a reference word without its own dictionary entry. ' +
+        'At least two stored words refer to it, so the graph includes it as a bridge.'
+      );
     }
 
-    for (const id of [a, b]) {
-      const entry = state.words[id];
-      if (!entry) continue;
-      for (const definition of entry.definitions || []) {
-        lines.push(id + ' — ' + definition.text);
-        if (definition.example) {
-          lines.push('Example: ' + definition.example);
-        }
+    if (kinds.includes('similar')) {
+      reasons.push(
+        'Their spellings are close: both have at least four characters, ' +
+        'and one can become the other with at most two character edits. ' +
+        'Similar spelling does not necessarily mean similar meaning.'
+      );
+    }
+
+    const inferred = kinds.includes('inferred');
+    if (inferred) {
+      const via = Array.isArray(edge.via) ? edge.via : [];
+      reasons.push(
+        'They share at least two neighboring words' +
+        (via.length ? ': ' + via.join(', ') : '') + '.'
+      );
+      reasons.push(
+        'The graph used those shared neighbors to suggest a connection. ' +
+        'It has not established what the relationship means.'
+      );
+    }
+
+    const stored = kinds.some(kind =>
+      ['synonym', 'antonym', 'association', 'shared'].includes(kind));
+    const derived = kinds.some(kind =>
+      ['definition', 'meaning', 'similar'].includes(kind));
+
+    const summary = inferred
+      ? 'This is a suggested connection, not a confirmed relationship.'
+      : stored && derived
+        ? 'These words are connected by dictionary references and text-based matches.'
+        : stored
+          ? 'These words are connected because of references stored in the dictionary.'
+          : 'These words are connected by an automatic text or spelling match.';
+
+    const lines = [
+      a + ' ↔ ' + b, '',
+      summary, '',
+      'WHY THE LINK APPEARS'
+    ];
+
+    reasons.forEach((reason, index) => {
+      lines.push((index + 1) + '. ' + reason);
+    });
+
+    lines.push('', 'HOW TO READ THIS');
+    lines.push(inferred
+      ? 'Treat this link as something to investigate, not as a fact.'
+      : stored
+        ? 'A stored reference shows what the dictionary records. ' +
+          'It is not independent verification that the relationship is correct.'
+      : 'An automatic match is a clue, not proof of a semantic relationship.');
+
+    lines.push('', 'WORD MEANINGS');
+    for (const word of [a, b]) {
+      const entry = state.words[word];
+      const definitions = entry && entry.definitions || [];
+      lines.push(word + ':');
+      if (!definitions.length) {
+        lines.push('  No definition is stored for this word.');
+      } else {
+        definitions.forEach((definition, index) => {
+          lines.push('  ' + (index + 1) + '. ' + definition.text);
+          if (definition.example) {
+            lines.push('     Example: ' + definition.example);
+          }
+        });
       }
     }
-    return result(lines.join('\n'));
+    return answer(lines.join('\n'));
   }
 
   async function runCommand(line, ctx) {
