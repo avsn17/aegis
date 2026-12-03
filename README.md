@@ -1,192 +1,75 @@
-<div align="center">
-
-# aegis
+# AEGIS
 ### Adaptive Emergent Graph & Intelligence System
 
-**An experimental framework exploring emergent linguistic identity through semantic networks, pattern recognition, and evolving relationships between words.**
+An experimental language and cognition project exploring how relationships between words form patterns, semantic structures, and an evolving linguistic identity.
 
-*From individual words to relationships. From relationships to patterns. From patterns to emergent linguistic structures.*
+**[Launch AEGIS](https://aegis-inky-kappa.vercel.app/)**
 
-[Quick Start](#quick-start--deployment) • [Commands](#commands--usage) • [How It Works](#how-it-works) • [Architecture](#system-architecture) • [Roadmap](#development-roadmap)
-
-</div>
-
----
+[Quick Start](#quick-start) · [Commands](#commands) · [Explore](#explore-the-network) · [Sudoku Story](#the-sudoku-story) · [Architecture](#architecture) · [Data](#data--deployment) · [Roadmap](#roadmap)
 
 ## Overview
 
-AEGIS is an experimental language and cognition research project investigating how **meaning, patterns, and a recognizable linguistic identity** can emerge from interconnected information.
+From words to relationships. From relationships to patterns.
 
-Rather than treating words as isolated entries in a static dictionary, AEGIS builds an evolving semantic graph from user-provided vocabulary. As words link through definitions, synonyms, antonyms, and shared context, larger clusters and structural patterns appear—forming the foundation for an evolving **linguistic personality** that generates original sentences and conversations.
+AEGIS builds a semantic graph from definitions, synonyms, antonyms, and associations. It groups connected words, suggests possible links, and generates responses through weighted graph walks.
 
-### The Core Research Question
-> **How can relationships between individual pieces of information develop into complex structures that exhibit patterns, meaning, and a recognizable linguistic identity?**
+The research question: **How can interconnected information develop recognizable structures and a linguistic identity?**
 
-AEGIS is designed as an open, adaptable sandbox rather than a rigid model. It explores:
-- **Semantic & Associative Structures:** How multi-layered word connections create emergent context.
-- **Subconscious Pattern Recognition:** How hidden relationships can be inferred without brute-force calculation.
-- **Emergent Linguistic Identity:** How vocabulary density and relational contrast shape an artificial system's voice.
+AEGIS is an experimental sandbox. Its profile and generated language are not evidence of consciousness or human-like understanding.
 
----
+## Quick Start
 
-## Experimental Approach: The Sudoku Model
+Requires Node.js 18 or later.
 
-One research model within AEGIS draws inspiration from how humans solve **Sudoku**:
-
-1. **Intuitive Constraint Resolution:** Humans rarely calculate every numerical permutation in Sudoku. Instead, they spot patterns, identify structural relationships, eliminate contradictions, and infer missing values through a blend of conscious logic and subconscious pattern recognition.
-2. **Linguistic Application:** AEGIS applies similar constraint principles to language. Instead of numbers on a grid, it analyzes words and semantic edges—identifying structural gaps and proposing dashed **inferred links** between unconnected words that share multiple neighbors.
-
-> **Note:** Sudoku is one experimental model within AEGIS, not the defining principle of the entire project. Other cognitive, statistical, and graph-based approaches can be explored independently or combined.
-
----
-
-## Quick Start & Deployment
-
-### Local Setup
 ```bash
-npm start                      # Launch web interface at http://localhost:3000
-node bin/aegis.js seed         # Load 13 starter words into data/aegis.json
-node bin/aegis.js net          # Inspect the semantic network, clusters & inferred links
-node bin/aegis.js              # Launch the interactive shell (./w)
-npm test                       # Run offline smoke tests
+git clone https://github.com/avsn17/aegis.git
+cd aegis
+npm start
 ```
 
-### Deploy on Vercel
-1. Push this repository to GitHub.
-2. In Vercel, select **Add New → Project** and import the repository.
-3. Keep the Framework Preset set to **Other** and leave build settings empty (`vercel.json` serves `public/` automatically).
-4. Click **Deploy**. *(In the web app, words are stored in the visitor's browser via `localStorage`; use **Export / Import** to back them up or sync with the CLI).*
+Open `http://localhost:3000`, or [try the hosted app](https://aegis-inky-kappa.vercel.app/).
 
----
+| Local command | Purpose |
+|---|---|
+| `node bin/aegis.js` | Open the interactive CLI. |
+| `node bin/aegis.js seed` | Load CLI starter words. |
+| `node bin/aegis.js net` | Inspect the CLI network. |
+| `npm test` | Run offline smoke tests. |
 
-## Commands & Usage
+## Commands
 
-AEGIS can be operated through the **Web Console**, the **Interactive Shell (`./w`)**, or directly in your **Terminal**.
-
-### Command Reference
-
-| Conceptual Command | CLI Short Form | Description |
-| :--- | :--- | :--- |
-| `./w$add <word> [-d "def"] [-s syn] [-a ant] [-r rel]` | `./w add <word> ...` | Add a word to the dictionary. Fetches definitions online unless `-d` is provided. |
-| `./w$dictionary [filter]` | `./w dictionary [filter]` | Display all stored words in the personal dictionary. |
-| `./w/net` | `./w net` | Explore the semantic network, clusters, and inferred patterns. |
-| `./w/conversation [message]` | `./w conversation [message]` | Generate original sentences or reply to a prompt via network walks. |
-| `./w -dictionary [filter]` | `./w mistakes dictionary [filter]` | View the **Mistake Dictionary** (words stored without a definition). |
-| `./w -net` | `./w mistakes net` | View the separate network formed by undefined words. |
-
-### Example Workflow
-```bash
-# 1. Add words with custom relations (or omit -d to fetch definitions automatically)
-./w add emergence -s complexity,pattern -r system,cognition
-./w add pattern -d "A recurring structure or relationship" -s structure,order
-./w add chaos -a order,pattern
-
-# 2. Explore the resulting graph and inferred connections
-./w net
-
-# 3. Converse with AEGIS using its accumulated vocabulary
-./w conversation "How does pattern relate to emergence?"
-```
-
-> **Terminal / Bash Tip:** Both the Web Console and the Interactive Shell (`./w`) accept every conceptual command exactly as typed. In a standard Bash terminal, `./w -dictionary` and `./w -net` work directly, while commands containing `$` should either use the CLI short form (`./w add ...`) or be wrapped in single quotes (`'./w$add ...'`) so Bash does not expand `$add` as a variable.
-
----
-
-## How It Works
-
-### 1. Semantic Network & Bridging Nodes
-Words connect through explicit user tags (synonyms, antonyms, associations) as well as implicit text analysis (shared vocabulary across definitions and words referenced inside other definitions). When multiple entries point to an external word that is not yet in your dictionary, AEGIS renders it as a **hollow bridging node** until you define it.
-
-### 2. The Mistake Dictionary
-If a word is added without a definition (none supplied via `-d` and none found online), AEGIS routes it to the **Mistake Dictionary** rather than polluting the main graph:
-- Its dedicated network links words via supplied relations and spelling similarity, offering *"did you mean"* suggestions against the main dictionary.
-- Defining the word later (`./w add <word> -d "..."`) automatically promotes it into the main semantic network.
-- Toggle between **Main** and **Mistakes** views anytime in the web UI.
-
-### 3. Pattern Exploration & Clustering
-- **Weighted Label Propagation:** Automatically groups tightly connected words into semantic clusters.
-- **Sudoku-Style Constraint Pass:** Scans for structural triangles and proposes dashed *inferred* links between unconnected words that share at least two neighbors.
-
-### 4. Personality & Conversation Engine
-- **Evolving Linguistic Profile:** Dynamically calculated from vocabulary size, average word length, recurring definition themes, synonym-to-antonym contrast, and overall network density. This profile governs which relations AEGIS favors and how frequently it asks questions.
-- **Network-Walk Generation:** When conversing, AEGIS matches words from your input to entry nodes in the graph and performs a weighted walk—translating semantic edges into original sentences.
-
----
-
-## System Architecture
-
-```text
-AEGIS
-├── Dictionary
-│   ├── Personal Dictionary       # Defined vocabulary entries
-│   └── Mistake Dictionary        # Undefined entries & spelling-similarity graph
-├── Semantic Engine
-│   ├── Definitions               # Free Dictionary API + Cambridge Dictionary links
-│   ├── Explicit Relations        # Synonyms, antonyms & custom associations
-│   └── Implicit Links            # Shared definition tokens & hollow bridging nodes
-├── Network Engine
-│   ├── Graph Core                # Nodes & weighted relationship edges
-│   ├── Clustering                # Weighted label propagation
-│   └── Pattern Inference         # Sudoku-inspired neighbor constraint pass
-├── Personality Engine            # Live linguistic metrics & behavioral weights
-├── Conversation Engine           # Weighted graph walks & prompt response
-└── Web Interface                 # Vercel-hosted interactive graph & CLI console
-```
-
-### Stack & References
-- **Runtime & Hosting:** Node.js CLI/Shell + Static Web UI hosted on **Vercel** (source on **GitHub**).
-- **Linguistic Data:** Definitions retrieved via the **Free Dictionary API**, with every entry linking directly to the **Cambridge Dictionary** for deeper reference.
-
----
-
-## Development Roadmap
-
-- [x] Establish initial AEGIS project structure and interactive shell (`./w`)
-- [x] Implement Personal Dictionary and Mistake Dictionary routing
-- [x] Integrate Free Dictionary API & Cambridge Dictionary reference links
-- [x] Build Semantic Relationship Engine (explicit tags, shared tokens & bridging nodes)
-- [x] Implement weighted label propagation and Sudoku-style link inference
-- [x] Develop Linguistic Personality & Network-Walk Conversation Engines
-- [x] Connect all primary and mistake-dictionary commands across CLI and Web
-- [x] Create interactive network visualization and Vercel deployment configuration
-- [ ] Explore alternative pattern-recognition models (e.g., vector embeddings, centrality metrics)
-- [ ] Add timeline playback to observe network emergence step by step
-
----
-
-<div align="center">
-  <sub><strong>AEGIS</strong> — An exploration of language, cognition, and emergence.</sub>
-</div>
-
-<!-- AEGIS-USAGE:START -->
-## Using AEGIS
-
-Enter commands in the web app’s Console tab.
+Enter these in the web app’s Console or interactive CLI:
 
 | Command | Purpose |
 |---|---|
 | `./w$add <word>` | Add a word and look up its definition. |
 | `./w$add <word> -d "meaning"` | Supply your own definition. |
 | `./w$dictionary [filter]` | List or filter stored words. |
-| `./w/net` | Explore the semantic network. |
-| `./w$definition <word1> <word2>` | Explain a connection and its evidence. |
+| `./w/net` | Explore network statistics and patterns. |
+| `./w$definition <word1> <word2>` | Explain a direct connection and its evidence. |
 | `./w -dictionary` | List words without definitions. |
 | `./w -net` | Explore their separate network. |
-| `./w/conversation [message]` | Generate a message or chat. |
-| `profile` | View the vocabulary’s linguistic profile. |
-| `remove <word>` | Delete a word. |
+| `./w/conversation [message]` | Generate a message or respond to a prompt. |
+| `profile` | View the linguistic profile. |
+| `remove <word>` | Remove a word. |
 | `export` | Print dictionary JSON. |
 | `help` or `?` | Show the command guide. |
 
-### Adding words
+### Add Options
 
-- `-s word,word`: synonyms.
-- `-a word,word`: antonyms.
-- `-r word,word`: related words.
-- `--offline`: skip the online definition lookup.
+| Option | Purpose |
+|---|---|
+| `-d "text"` | Supply a definition. |
+| `-s word,word` | Add synonyms. |
+| `-a word,word` | Add antonyms. |
+| `-r word,word` | Add associations. |
+| `--offline` | Skip online lookup. |
 
-Use comma-separated lists without spaces. Quote multi-word entries and definitions.
-Definition and relationship options apply to the first word when adding several.
+Use commas without spaces in lists. Quote multi-word entries and definitions. Definition and relationship options apply to the first word when adding several.
+
+### Try a Connection
+
+Enter these in the AEGIS Console:
 
 ```text
 ./w$add bright -d "Giving off much light" -a dark --offline
@@ -194,24 +77,100 @@ Definition and relationship options apply to the first word when adding several.
 ./w$definition bright dark
 ```
 
-### Exploring connections
+In a Bash terminal, use `node bin/aegis.js add <word>` instead of an unquoted command containing `$`, which Bash interprets as variable expansion.
 
-Switch between 2D and 3D using the view button above the network.
-Click a word to inspect it or a connection line to explain the link.
-In 3D, drag the background to orbit and scroll to zoom.
+[Back to top](#aegis)
 
-| Evidence | Interpretation |
+## Explore the Network
+
+| Interaction | Result |
 |---|---|
-| Stored relationship | Recorded in the dictionary; not independently verified. |
-| Automatic match | A text or spelling pattern, not proof of shared meaning. |
-| Inferred connection | Suggested by shared neighbors; unconfirmed. |
+| Switch 2D / 3D | Change the network view. |
+| Select Main / Mistakes | Switch between defined and undefined vocabulary. |
+| Click a word | Inspect its entry. |
+| Click a connection | Read why the words are linked. |
+| Toggle inferred links | Show or hide candidate relationships. |
+| Drag the 3D background | Orbit the network. |
+| Scroll in 3D | Zoom in or out. |
 
-Typed connection commands use the main dictionary.
-Clicking an edge explains the currently displayed network, including Mistakes mode.
+### Read the Evidence
 
-### Data and backups
+| Evidence | What it means |
+|---|---|
+| Stored | The dictionary records a relationship; it is not independently verified. |
+| Automatic | A text or spelling pattern was found; this does not prove shared meaning. |
+| Inferred | Shared neighbors suggest a possible link; the relationship is unconfirmed. |
 
-Words are stored locally in each browser, not synchronized between devices.
-Use **Export** to download a backup and **Import** to load it elsewhere.
-Export before using **Reset**.
-<!-- AEGIS-USAGE:END -->
+Connection explanations show the relationship, supporting evidence, limitations, and stored definitions.
+
+Typed connection commands use the main dictionary. Clicking an edge explains the currently displayed network, including Mistakes mode.
+
+## The Sudoku Story
+
+Sudoku offers an analogy for one AEGIS experiment: a missing relationship may become easier to recognize by examining the structure around it.
+
+A solver does not always try every combination. Rows, columns, and boxes help narrow the possibilities until a pattern becomes clear.
+
+AEGIS asks a related question: **Can the relationships around words reveal connections that were never entered directly?**
+
+Instead of numbers in a grid, AEGIS works with words in a graph. When two otherwise unconnected words share at least two neighbors, it can suggest an inferred link.
+
+| Sudoku | AEGIS |
+|---|---|
+| Numbers occupy cells. | Words occupy nodes. |
+| Grid constraints narrow possibilities. | Shared neighbors suggest candidate links. |
+| A deduction must satisfy strict rules. | A candidate still needs semantic review. |
+
+The distinction matters: Sudoku rules can establish a deduction. Shared neighbors do not prove a meaningful word relationship. AEGIS marks these links as unconfirmed and exposes their evidence.
+
+Sudoku is an inspiration—not a claim to reproduce human intuition or the defining model of the entire project. Other graph-based, statistical, and cognitive approaches can be explored alongside it.
+
+[Back to top](#aegis)
+
+## How It Works
+
+1. **Build vocabulary:** store words, definitions, and relationships.
+2. **Connect entries:** use stored references, definition mentions, and shared vocabulary.
+3. **Include bridges:** show undefined words referenced by multiple entries.
+4. **Group patterns:** cluster connected words with weighted label propagation.
+5. **Suggest links:** propose candidates using shared neighbors.
+6. **Generate language:** use a vocabulary-derived profile and weighted graph walks.
+
+Words without definitions go into the Mistake Dictionary. Adding a definition moves them into the main dictionary.
+
+## Architecture
+
+| Component | Responsibility |
+|---|---|
+| `public/engine.js` | Dictionaries, graph construction, inference, profile, and commands. |
+| `public/app.js` | Web controls, visualization, and browser persistence. |
+| `public/vendor/` | Locally served visualization library. |
+| `bin/` | Command-line interface. |
+| `scripts/` | Development utilities and local server. |
+| `test/` | Offline smoke tests. |
+| `data/` | CLI dictionary data. |
+
+Definitions use the [Free Dictionary API](https://dictionaryapi.dev/), with [Cambridge Dictionary](https://dictionary.cambridge.org/) reference links.
+
+## Data & Deployment
+
+Words in the web app stay in that browser’s localStorage. CLI data is stored separately; devices do not synchronize automatically.
+
+| Control | Purpose |
+|---|---|
+| Export | Download a dictionary backup. |
+| Import | Load an exported dictionary. |
+| Reset | Clear the browser dictionary—export first. |
+
+To deploy on Vercel, import the repository, select the **Other** framework preset, and use the repository’s `vercel.json` configuration to serve `public/`.
+
+## Roadmap
+
+- Explore embeddings, centrality metrics, and alternative inference models.
+- Add timeline playback to show how the network develops.
+
+## License
+
+MIT.
+
+[Launch AEGIS](https://aegis-inky-kappa.vercel.app/) · [Back to top](#aegis)
