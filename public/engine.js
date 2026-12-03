@@ -600,11 +600,13 @@
     '  ./w -dictionary             mistake dictionary: words that have no definition',
     '  ./w -net                    the mistake network (its own network)',
     '',
+    '  ./w$definition <word1> <word2>  explain a connection',
     'extras:  profile   remove <word>   export   help',
     'short forms also work: add, dictionary, net, conversation'
   ].join('\n');
 
   const ALIASES = {
+    'w$definition': 'definition', definition: 'definition',
     'w$add': 'add', add: 'add',
     'w$dictionary': 'dictionary', dictionary: 'dictionary', dict: 'dictionary',
     'w/net': 'net', net: 'net', network: 'net',
@@ -794,6 +796,106 @@
     return { ok: true, view: 'profile', text: L.join('\n') };
   }
 
+
+  function cmdDefinition(state, rest) {
+    const args = splitArgs(rest).map(norm);
+    if (args.length !== 2 || args.some(x => !x)) {
+      return {
+        ok: false, view: null,
+        text: 'Usage: ./w$definition <word1> <word2>\nUse quotes for multi-word entries.'
+      };
+    }
+
+    const [a, b] = args;
+    const net = buildNetwork(state, { similar: true });
+    const edge = net.edges.find(e =>
+      (e.source === a && e.target === b) ||
+      (e.source === b && e.target === a)
+    );
+    const result = text => ({ ok: true, view: null, text });
+
+    if (a === b) return result('Choose two different words.');
+    const ids = new Set(net.nodes.map(n => n.id));
+    const missing = args.filter(id => !ids.has(id));
+    if (missing.length) {
+      return {
+        ok: false, view: null,
+        text: 'Not in this network: ' + missing.join(', ')
+      };
+    }
+    if (!edge) {
+      return result('No direct connection between "' + a + '" and "' + b +
+        '" in the generated network. This does not prove they are unrelated.');
+    }
+
+    const kinds = edge.kinds || [edge.kind];
+    const stored = kinds.filter(k =>
+      ['synonym', 'antonym', 'association', 'shared'].includes(k));
+    const derived = kinds.filter(k =>
+      ['definition', 'meaning', 'similar'].includes(k));
+    const lines = [
+      a + ' ↔ ' + b,
+      'Relationship types: ' + kinds.join(', '),
+      'Status: ' + (
+        edge.kind === 'inferred' ? 'INFERRED — candidate, not confirmed' :
+        stored.length && derived.length ? 'STORED + TEXT-DERIVED' :
+        stored.length ? 'STORED — explicit in dictionary data, not independently verified' :
+        'TEXT-DERIVED — algorithmic, not a confirmed semantic relationship'
+      )
+    ];
+
+    for (const [from, to] of [[a, b], [b, a]]) {
+      const entry = state.words[from];
+      if (!entry) continue;
+      for (const [field, label] of [
+        ['synonyms', 'synonym'],
+        ['antonyms', 'antonym'],
+        ['associations', 'association']
+      ]) {
+        if ((entry[field] || []).includes(to)) {
+          lines.push('Evidence: "' + from + '" lists "' + to +
+            '" as a ' + label + '.');
+        }
+      }
+    }
+
+    if (kinds.includes('definition') && edge.note) {
+      lines.push('Definition/example match: ' + edge.note +
+        ' (stem-based matching).');
+    }
+    if (kinds.includes('meaning') && Array.isArray(edge.shared)) {
+      lines.push('Shared definition/example vocabulary: ' +
+        edge.shared.join(', ') + '.');
+    }
+    if (kinds.includes('shared')) {
+      lines.push('Bridging word: this entry is absent from the dictionary ' +
+        'but is referenced by at least two stored words.');
+    }
+    if (kinds.includes('similar')) {
+      lines.push('Spelling evidence: both entries have at least four ' +
+        'characters and edit distance is at most two.');
+      lines.push('Similar spelling does not establish similar meaning.');
+    }
+    if (kinds.includes('inferred') && Array.isArray(edge.via)) {
+      lines.push('Common neighbors: ' + edge.via.join(', ') + '.');
+      lines.push('Rule: an otherwise unconnected pair with at least two ' +
+        'common neighbors can become a candidate.');
+      lines.push('This is structural evidence, not proof of meaning.');
+    }
+
+    for (const id of [a, b]) {
+      const entry = state.words[id];
+      if (!entry) continue;
+      for (const definition of entry.definitions || []) {
+        lines.push(id + ' — ' + definition.text);
+        if (definition.example) {
+          lines.push('Example: ' + definition.example);
+        }
+      }
+    }
+    return result(lines.join('\n'));
+  }
+
   async function runCommand(line, ctx) {
     const state = ctx.state;
     const m = String(line || '').trim().match(/^(\S+)\s*([\s\S]*)$/);
@@ -806,6 +908,7 @@
       switch (cmd) {
         case 'add': return await cmdAdd(state, rest, ctx);
         case 'dictionary': return cmdDictionary(state, rest);
+        case 'definition': return cmdDefinition(state, rest);
         case 'net': return cmdNet(state);
         case 'mistakes': return cmdMistakes(state, rest);
         case 'mistakes-net': return cmdMistakes(state, 'net');

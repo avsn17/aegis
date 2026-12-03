@@ -517,6 +517,65 @@
 
   const graph = new Graph($('net'));
 
+  // AEGIS_EDGE_EXPLANATIONS
+  async function explainConnection(edge) {
+    const id = value =>
+      typeof value === 'object' && value !== null ? value.id : value;
+    const a = id(edge.source), b = id(edge.target);
+    // Pass the currently displayed dictionary, including Mistakes mode.
+    const result = await E.runCommand(
+      './w$definition "' + a + '" "' + b + '"',
+      { state: { words: store() } }
+    );
+    $('node-info').textContent = result.text;
+    $('node-info').style.whiteSpace = 'pre-wrap';
+    showTab('console');
+    print(result.text, result.ok ? '' : 'err');
+  }
+
+  (function enable2DEdgeClicks() {
+    const canvas = $('net');
+    let start = null;
+    canvas.addEventListener('pointerdown', event => {
+      const p = graph.local(event);
+      start = {
+        x: p.x, y: p.y,
+        pointerId: event.pointerId,
+        onNode: !!graph.hit(p.x, p.y)
+      };
+    }, true);
+
+    canvas.addEventListener('pointercancel', () => { start = null; });
+    canvas.addEventListener('pointerup', event => {
+      const down = start;
+      start = null;
+      if (!down || down.pointerId !== event.pointerId || down.onNode) return;
+      const p = graph.local(event);
+      if (Math.hypot(p.x - down.x, p.y - down.y) > 4) return;
+      if (graph.hit(p.x, p.y)) return;
+
+      let nearest = null, distance = 6;
+      for (const edge of graph.visibleEdges()) {
+        const source = graph.pos.get(edge.source);
+        const target = graph.pos.get(edge.target);
+        if (!source || !target) continue;
+        const a = graph.toScreen(source), b = graph.toScreen(target);
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const length2 = dx * dx + dy * dy;
+        const t = length2
+          ? Math.max(0, Math.min(1,
+              ((p.x - a.x) * dx + (p.y - a.y) * dy) / length2))
+          : 0;
+        const d = Math.hypot(
+          p.x - a.x - t * dx, p.y - a.y - t * dy
+        );
+        if (d < distance) { nearest = edge; distance = d; }
+      }
+      if (nearest) explainConnection(nearest);
+    });
+  })();
+
+
   // AEGIS_3D_VIEW — optional renderer; original network data stays untouched.
   (function install3DView() {
     const canvas = $('net');
@@ -618,6 +677,7 @@
         .onNodeClick(node => {
           graph.select(graph.selected === node.id ? null : node.id);
         })
+        .onLinkClick(edge => explainConnection(edge))
         .onBackgroundClick(() => graph.select(null));
 
       host.addEventListener('dblclick', event => {
