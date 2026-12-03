@@ -158,3 +158,60 @@ AEGIS
   <sub><strong>AEGIS</strong> — An exploration of language, cognition, and emergence.</sub>
 </div>
 
+<!-- AEGIS-USAGE:START -->
+## Using AEGIS
+
+Enter commands in the web app’s Console tab.
+
+| Command | Purpose |
+|---|---|
+| `./w$add <word>` | Add a word and look up its definition. |
+| `./w$add <word> -d "meaning"` | Supply your own definition. |
+| `./w$dictionary [filter]` | List or filter stored words. |
+| `./w/net` | Explore the semantic network. |
+| `./w$definition <word1> <word2>` | Explain a connection and its evidence. |
+| `./w -dictionary` | List words without definitions. |
+| `./w -net` | Explore their separate network. |
+| `./w/conversation [message]` | Generate a message or chat. |
+| `profile` | View the vocabulary’s linguistic profile. |
+| `remove <word>` | Delete a word. |
+| `export` | Print dictionary JSON. |
+| `help` or `?` | Show the command guide. |
+
+### Adding words
+
+- `-s word,word`: synonyms.
+- `-a word,word`: antonyms.
+- `-r word,word`: related words.
+- `--offline`: skip the online definition lookup.
+
+Use comma-separated lists without spaces. Quote multi-word entries and definitions.
+Definition and relationship options apply to the first word when adding several.
+
+```text
+./w$add bright -d "Giving off much light" -a dark --offline
+./w$add dark -d "Having little or no light" -a bright --offline
+./w$definition bright dark
+```
+
+### Exploring connections
+
+Switch between 2D and 3D using the view button above the network.
+Click a word to inspect it or a connection line to explain the link.
+In 3D, drag the background to orbit and scroll to zoom.
+
+| Evidence | Interpretation |
+|---|---|
+| Stored relationship | Recorded in the dictionary; not independently verified. |
+| Automatic match | A text or spelling pattern, not proof of shared meaning. |
+| Inferred connection | Suggested by shared neighbors; unconfirmed. |
+
+Typed connection commands use the main dictionary.
+Clicking an edge explains the currently displayed network, including Mistakes mode.
+
+### Data and backups
+
+Words are stored locally in each browser, not synchronized between devices.
+Use **Export** to download a backup and **Import** to load it elsewhere.
+Export before using **Reset**.
+<!-- AEGIS-USAGE:END -->
