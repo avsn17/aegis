@@ -827,6 +827,140 @@
   $('mode-main').addEventListener('click', () => setMode('main'));
   $('mode-mistakes').addEventListener('click', () => setMode('mistakes'));
 
+
+  // AEGIS_MISSING_LINK_PUZZLE
+  (() => {
+    const rejected = new Set();
+    const keyOf = edge => JSON.stringify([edge.source, edge.target].sort());
+    let current = null;
+
+    const make = (tag, text) => {
+      const element = document.createElement(tag);
+      if (text) element.textContent = text;
+      return element;
+    };
+
+    const button = (label, action) => {
+      const element = make('button', label);
+      element.type = 'button';
+      element.addEventListener('click', action);
+      return element;
+    };
+
+    const dialog = make('dialog');
+    dialog.setAttribute('aria-labelledby', 'missing-link-title');
+    dialog.style.cssText =
+      'box-sizing:border-box;width:min(38rem,calc(100% - 2rem));max-height:85vh;padding:1.25rem';
+
+    const title = make('h2', 'Solve a missing link');
+    title.id = 'missing-link-title';
+    const problem = make('p');
+    problem.setAttribute('aria-live', 'polite');
+    const clues = make('div');
+    const decisions = make('div');
+    decisions.style.cssText = 'display:flex;flex-wrap:wrap;gap:.5rem;margin-block:1rem';
+
+    function describe(edge) {
+      if (!edge) return 'No supporting edge found.';
+      const kinds = edge.kinds || [edge.kind];
+      const details = kinds.map(kind => {
+        if (kind === 'synonym' || kind === 'antonym' || kind === 'association') {
+          return 'Stored ' + kind;
+        }
+        if (kind === 'definition') {
+          return 'Definition or example match' + (edge.note ? ': ' + edge.note : '');
+        }
+        if (kind === 'meaning') {
+          return 'Shared definition vocabulary' +
+            (edge.shared?.length ? ': ' + edge.shared.join(', ') : '');
+        }
+        if (kind === 'shared') {
+          return 'Reference to a bridging word' + (edge.via ? ' (' + edge.via + ')' : '');
+        }
+        return EDGE_LABELS[kind] || kind;
+      });
+      return details.join('; ') + '.';
+    }
+
+    function clueFor(word, neighbor) {
+      const edge = E.neighborsOf(net, word).find(item => item.id === neighbor)?.edge;
+      return make('li', word + ' ↔ ' + neighbor + ': ' + describe(edge));
+    }
+
+    function showNext() {
+      clues.replaceChildren();
+      current = net && net.edges.find(edge =>
+        edge.kind === 'inferred' &&
+        Array.isArray(edge.via) &&
+        edge.via.length >= 2 &&
+        Object.hasOwn(state.words, edge.source) &&
+        Object.hasOwn(state.words, edge.target) &&
+        !rejected.has(keyOf(edge))
+      );
+
+      decisions.hidden = !current;
+      decisions.style.display = current ? 'flex' : 'none';
+
+      if (!current) {
+        problem.textContent =
+          'No unresolved candidates right now. Try loading starter words or adding more connected words.';
+        return;
+      }
+
+      const { source: a, target: b, via } = current;
+      problem.textContent = a + ' and ' + b +
+        ' have no direct link backed by dictionary or text evidence. What do their shared neighbors suggest?';
+
+      for (const neighbor of via) {
+        const detail = make('details');
+        const list = make('ul');
+        list.append(clueFor(a, neighbor), clueFor(b, neighbor));
+        detail.append(make('summary', 'Shared neighbor: ' + neighbor), list);
+        clues.append(detail);
+      }
+
+      clues.append(make('p',
+        'Do the clues suggest a synonym, an opposite, a broader association, or no clear relationship? ' +
+        'Unlike Sudoku, there may be more than one plausible answer. Save an association only if it fits.'
+      ));
+    }
+
+    decisions.append(
+      button('Add association', () => {
+        if (!current) return;
+        const { source: a, target: b } = current;
+        const stillSuggested = net?.edges.some(edge =>
+          edge.kind === 'inferred' && keyOf(edge) === keyOf(current)
+        );
+        if (!stillSuggested) {
+          showNext();
+          return;
+        }
+        E.addWord(state, a, { associations: [b], source: 'user' });
+        saveState();
+        refresh();
+        print('Added association: ' + a + ' ↔ ' + b);
+        dialog.close();
+      }),
+      button('Reject suggestion', () => {
+        if (!current) return;
+        rejected.add(keyOf(current));
+        showNext();
+      }),
+      button('Leave unresolved', () => dialog.close())
+    );
+
+    const launch = button('Solve a missing link', () => {
+      showNext();
+      if (!dialog.open) dialog.showModal();
+    });
+
+    dialog.append(title, problem, clues, decisions, button('Close', () => dialog.close()));
+    dialog.addEventListener('close', () => launch.focus());
+    document.body.append(dialog);
+    $('toggle-inferred').closest('label').after(launch);
+  })();
+
   // ---------------------------------------------------------------- toolbar
   $('btn-seed').addEventListener('click', async () => {
     const res = await loadSeed(state);
