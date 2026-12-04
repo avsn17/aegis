@@ -619,7 +619,13 @@
     '',
     '<word> = required; [filter/message] = optional.',
     'Quote multi-word entries and definitions.',
-    'Use the Export button to download a backup before Reset.'
+    'Use the Export button to download a backup before Reset.',
+    "",
+    "MYTH — WEB HELP",
+    "  Click Myth · Help in the bottom-right corner.",
+    "  Pick a topic or ask a question about using AEGIS.",
+    "  After two console errors within 45 seconds, Myth may offer help.",
+    "  The help window opens only if you click. Myth does not read or save command text.",
   ].join('\n');
 
   const ALIASES = {

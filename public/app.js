@@ -51,6 +51,9 @@
     pre.textContent = text;
     out.appendChild(pre);
     out.scrollTop = out.scrollHeight;
+    // AEGIS_MYTH_ERROR_EVENT — no command or error text is shared.
+    if (cls === 'err') window.dispatchEvent(new Event('aegis:console-error'));
+
   }
   const history = [];
   let hIndex = 0;
@@ -60,7 +63,7 @@
     // AEGIS_TRANSCRIPT_COMMAND
     const transcript = line.match(/^\.\/w\$transcript(?:\s+(.*))?$/i);
     if (transcript) {
-      print('Looking for existing YouTube captions…');
+      print('Opening the transcript paste box…');
       try {
         if (!window.AEGISTranscript) {
           await new Promise((resolve, reject) => {

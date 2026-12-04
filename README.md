@@ -89,6 +89,12 @@ In the web Console, enter `./w$transcript` followed by a YouTube video URL.
 AEGIS uses existing captions only. If none are available, it reports an error instead of downloading video or audio or running speech-to-text.
 Click an edge to see how often its words appeared within four word positions. This measures proximity, not shared meaning.
 
+### Meet Myth
+
+Click **Myth · Help** in the bottom-right corner of the web app. Pick a topic or ask how to add words, explore the graph, import a transcript, or back up your dictionary.
+
+After two console errors within 45 seconds, Myth may show **Need a hand?** without moving focus or opening the help window. Myth detects error events without reading or saving what you type.
+
 ## Explore the Network
 
 | Interaction | Result |

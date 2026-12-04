@@ -117,5 +117,92 @@
   trigger.addEventListener('click', () => dialog.showModal());
   dialog.addEventListener('close', () => trigger.focus());
   dialog.append(title, close, intro, shortcuts, form, reply);
+  // AEGIS_MYTH_MOTION
+  const spriteURL = 'https://codaio.imgix.net/agent-images/45121/bl-bxBu-5JSeZ/cbe4e0ae4137881a6d7e2de36875e9a1e97eba17a16b943034b95060e13bb15bd3ea2c519b649e6d096f2eab91bd77277a3461a84266ccc4e04dfbcc1e33b71ae6f5da7972945ba572e935f416aa742255943c459581a064f7addacabe62eeb2fa3d153e';
+
+  function mythSprite(size) {
+    const image = document.createElement('img');
+    image.className = 'myth-sprite';
+    image.src = spriteURL;
+    image.alt = '';
+    image.width = size;
+    image.height = size;
+    image.addEventListener('error', () => { image.hidden = true; });
+    return image;
+  }
+
+  trigger.classList.add('myth-trigger');
+  trigger.prepend(mythSprite(32));
+  dialog.classList.add('myth-dialog');
+
+  const portrait = mythSprite(80);
+  portrait.classList.add('myth-portrait');
+  dialog.insertBefore(portrait, title);
+
+  const motion = document.createElement('style');
+  motion.textContent = [
+    '.myth-trigger { display: inline-flex; align-items: center; gap: .45rem; }',
+    '.myth-sprite { object-fit: contain; image-rendering: pixelated; }',
+    '.myth-sprite[hidden] { display: none; }',
+    '.myth-dialog .myth-portrait { float: left; margin: 0 .75rem .4rem 0; }',
+    '@media (prefers-reduced-motion: no-preference) {',
+    '  .myth-trigger:is(:hover, :focus-visible) .myth-sprite,',
+    '  .myth-dialog[open] .myth-portrait { animation: myth-hop 420ms ease-out; }',
+    '  @keyframes myth-hop {',
+    '    0%, 100% { transform: translateY(0); }',
+    '    38% { transform: translateY(-7px) rotate(-8deg); }',
+    '    68% { transform: translateY(0) rotate(4deg); }',
+    '  }',
+    '}'
+  ].join('\n');
+  document.head.append(motion);
+
   document.body.append(trigger, dialog);
+
+  // AEGIS_MYTH_PROACTIVE — offer help without stealing focus.
+  const offer = document.createElement('button');
+  offer.type = 'button';
+  offer.textContent = 'Myth: Need a hand?';
+  offer.style.cssText = 'position:fixed;right:1rem;bottom:4.5rem;z-index:20';
+  offer.hidden = true;
+  document.body.append(offer);
+
+  let lastError = null;
+  let lastOffer = 0;
+  let hideTimer;
+
+  function hideOffer() {
+    clearTimeout(hideTimer);
+    offer.hidden = true;
+  }
+
+  window.addEventListener('aegis:console-error', () => {
+    const now = Date.now();
+    const repeated = lastError !== null && now - lastError <= 45000;
+    lastError = now;
+    if (!repeated || dialog.open || now - lastOffer < 180000) return;
+
+    lastOffer = now;
+    offer.hidden = false;
+    hideTimer = setTimeout(hideOffer, 12000);
+
+    const sprite = trigger.querySelector('.myth-sprite');
+    if (sprite?.animate && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      sprite.animate(
+        [{ transform: 'translateY(0)' }, { transform: 'translateY(-7px)' },
+         { transform: 'translateY(0)' }],
+        { duration: 420, easing: 'ease-out' }
+      );
+    }
+  });
+
+  offer.addEventListener('click', () => {
+    hideOffer();
+    show({
+      answer: 'Not sure what to type? Choose a topic above, or type help in the Console to see the command list. Leave out the > prompt when pasting a command.'
+    });
+    if (!dialog.open) dialog.showModal();
+  });
+  trigger.addEventListener('click', hideOffer);
+
 })();
