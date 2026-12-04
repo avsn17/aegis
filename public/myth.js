@@ -221,6 +221,173 @@
 
   document.body.append(trigger, dialog);
 
+  // AEGIS_MYTH_CAMBRIDGE_EXAMPLES
+  (() => {
+    const key = 'aegis.myth.cambridge.v1';
+    const conversation = document.getElementById('tab-conversation');
+    const chatInput = document.getElementById('chat-in');
+    if (!conversation || !chatInput) return;
+
+    const make = (tag, text) => {
+      const node = document.createElement(tag);
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+    const button = (text, action) => {
+      const node = make('button', text);
+      node.type = 'button';
+      node.addEventListener('click', action);
+      return node;
+    };
+    const normalize = text => text.trim().toLowerCase()
+      .replace(/\s+/g, ' ').replace(/[?!.,]+$/, '');
+    const cambridge = word =>
+      'https://dictionary.cambridge.org/dictionary/english/' +
+      encodeURIComponent(word.trim().toLowerCase().replace(/\s+/g, '-'));
+
+    function read() {
+      const data = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(data) ? data : [];
+    }
+    function write(examples) {
+      localStorage.setItem(key, JSON.stringify(examples));
+    }
+
+    const editor = make('dialog');
+    editor.setAttribute('aria-labelledby', 'myth-cambridge-title');
+    const heading = make('h2', 'Save a Cambridge-backed example');
+    heading.id = 'myth-cambridge-title';
+    const status = make('p');
+    status.setAttribute('role', 'status');
+    const form = make('form');
+
+    function field(label, kind, maxLength) {
+      const wrapper = make('label', label);
+      wrapper.style.display = 'block';
+      const input = make(kind);
+      input.required = true;
+      input.maxLength = maxLength;
+      input.style.display = 'block';
+      wrapper.append(input);
+      form.append(wrapper);
+      return input;
+    }
+
+    const word = field('Word or phrase to check', 'input', 80);
+    const question = field('Question Myth should recognize', 'input', 250);
+    const answer = field('Answer and reason, in your own words', 'textarea', 1000);
+
+    const check = make('label', ' I checked the relevant Cambridge entry and it supports what I wrote.');
+    const approved = make('input');
+    approved.type = 'checkbox';
+    approved.required = true;
+    check.prepend(approved);
+
+    const review = button('Open Cambridge entry', () => {
+      if (!word.value.trim()) {
+        status.textContent = 'Enter a word or phrase first.';
+        word.focus();
+        return;
+      }
+      window.open(cambridge(word.value), '_blank', 'noopener,noreferrer');
+      status.textContent = 'Check the relevant meaning before saving.';
+    });
+
+    for (const input of [word, question, answer]) {
+      input.addEventListener('input', () => { approved.checked = false; });
+    }
+
+    const save = make('button', 'Save checked example');
+    save.type = 'submit';
+    form.append(review, make('br'), check, make('br'), save);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const entry = {
+        word: word.value.trim(),
+        question: question.value.trim(),
+        answer: answer.value.trim()
+      };
+      if (!entry.word || !normalize(entry.question) || !entry.answer || !approved.checked) {
+        status.textContent = 'Complete all fields and confirm you checked the entry.';
+        return;
+      }
+      try {
+        const examples = read().filter(item =>
+          normalize(item.question) !== normalize(entry.question));
+        examples.push(entry);
+        write(examples);
+        form.reset();
+        status.textContent = 'Example saved. Ask the same question in Conversation to try it.';
+      } catch {
+        status.textContent = 'Could not save this example in browser storage.';
+      }
+    });
+
+    editor.append(
+      heading,
+      make('p', 'Only save claims that the relevant dictionary entry supports. A link by itself is not verification.'),
+      form, status, button('Close', () => editor.close())
+    );
+    document.body.append(editor);
+    shortcuts.append(button('Save a Cambridge-backed example', () => {
+      dialog.addEventListener('close', () => {
+        status.textContent = '';
+        editor.showModal();
+        word.focus();
+      }, { once: true });
+      dialog.close();
+    }));
+
+    const result = make('div');
+    result.setAttribute('aria-live', 'polite');
+    const askMyth = button('Ask Myth', () => {
+      result.replaceChildren();
+      const query = normalize(chatInput.value);
+      if (!query) {
+        result.textContent = 'Type a question first.';
+        chatInput.focus();
+        return;
+      }
+
+      let entry;
+      try {
+        entry = read().find(item => normalize(item.question) === query);
+      } catch {
+        result.textContent = 'Myth could not read saved examples from this browser.';
+        return;
+      }
+      if (!entry) {
+        result.textContent = 'Myth has no checked example for that question. Use Send for a regular AEGIS response.';
+        return;
+      }
+
+      const citation = make('a', 'Cambridge Dictionary: ' + entry.word);
+      citation.href = cambridge(entry.word);
+      citation.target = '_blank';
+      citation.rel = 'noopener noreferrer';
+      result.append(
+        make('p', 'Myth: ' + entry.answer),
+        make('span', 'Source checked by you: '),
+        citation,
+        make('br'),
+        button('Forget this example', () => {
+          try {
+            write(read().filter(item => normalize(item.question) !== query));
+            result.textContent = 'Example removed.';
+          } catch {
+            result.textContent = 'Could not remove the example.';
+          }
+        })
+      );
+    });
+
+    const send = document.getElementById('chat-send');
+    if (send) send.after(askMyth);
+    else conversation.append(askMyth);
+    conversation.append(result);
+  })();
+
+
   // AEGIS_MYTH_PROACTIVE — offer help without stealing focus.
   const offer = document.createElement('button');
   offer.type = 'button';
