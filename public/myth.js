@@ -90,6 +90,68 @@
       : 'I didn’t recognize that question. Try one of the topics above, or type help in the AEGIS Console for the full command list.';
     reply.append(text);
 
+    // AEGIS_MYTH_ACTIONS
+    function addAction(label, run) {
+      const row = document.createElement('p');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.addEventListener('click', run);
+      row.append(button);
+      reply.append(row);
+    }
+
+    function closeThen(run) {
+      // Let the dialog's existing focus restoration finish first.
+      dialog.addEventListener('close', run, { once: true });
+      dialog.close();
+    }
+
+    if (topic?.label === 'Add a word') {
+      addAction('Open Dictionary', () => closeThen(() => {
+        document.querySelector('[data-tab="dictionary"]').click();
+        document.getElementById('quick-word').focus();
+      }));
+    }
+
+    if (topic?.label === 'Get started') {
+      addAction('Try starter words', () => closeThen(() => {
+        document.getElementById('btn-seed').click();
+      }));
+    }
+
+    if (topic?.label === 'Import a transcript') {
+      text.textContent = 'Enter a YouTube link, then paste its captions in the next window. AEGIS does not fetch captions automatically.';
+      const form = document.createElement('form');
+      const label = document.createElement('label');
+      label.textContent = 'YouTube video URL ';
+      const url = document.createElement('input');
+      url.type = 'url';
+      url.required = true;
+      url.placeholder = 'https://youtu.be/…';
+      label.append(url);
+      const submit = document.createElement('button');
+      submit.type = 'submit';
+      submit.textContent = 'Continue to captions';
+      form.append(label, submit);
+      reply.append(form);
+
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const value = url.value.trim();
+        closeThen(() => {
+          document.querySelector('[data-tab="console"]').click();
+          const consoleInput = document.getElementById('console-in');
+          consoleInput.value = './w$transcript ' + value;
+          consoleInput.focus();
+          consoleInput.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'Enter', bubbles: true
+          }));
+        });
+      });
+    }
+
+
     if (topic?.command) {
       const code = document.createElement('code');
       code.textContent = topic.command;

@@ -46,22 +46,61 @@
     return { nodes, links };
   }
 
+  function pasteCaptions(id) {
+    return new Promise(resolve => {
+      const box = document.createElement('dialog');
+      const form = document.createElement('form');
+      form.method = 'dialog';
+
+      const title = document.createElement('h2');
+      title.textContent = 'Paste YouTube captions';
+      const link = document.createElement('a');
+      link.href = 'https://www.youtube.com/watch?v=' + id;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Open video on YouTube';
+
+      const instructions = document.createElement('p');
+      instructions.textContent =
+        'On YouTube, open Show transcript, copy the text, and paste it here.';
+      const input = document.createElement('textarea');
+      input.setAttribute('aria-label', 'YouTube transcript');
+      input.rows = 12;
+      input.maxLength = 100000;
+      input.style.cssText = 'display:block;width:min(70vw,36rem);margin-bottom:1rem';
+
+      const build = document.createElement('button');
+      build.type = 'submit';
+      build.value = 'build';
+      build.textContent = 'Build network';
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.textContent = 'Cancel';
+      cancel.onclick = () => box.close();
+
+      form.append(title, link, instructions, input, build, cancel);
+      box.append(form);
+      document.body.append(box);
+      box.addEventListener('close', () => {
+        const text = input.value
+          .replace(/^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}(?:[.,]\d+)?\s*/gm, '')
+          .trim();
+        resolve(box.returnValue === 'build' ? text : '');
+        box.remove();
+      }, { once: true });
+      box.showModal();
+    });
+  }
+
   let dialog, host, note, graph, library;
   window.AEGISTranscript = async function (value) {
     let id;
     try { id = videoId(value); }
     catch { throw new Error('Usage: ./w$transcript https://youtu.be/VIDEO_ID'); }
 
-    const response = await fetch('/api/transcript', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id })
-    });
-    const data = await response.json().catch(() => null);
-    if (!data) throw new Error('Caption API did not return JSON (HTTP ' + response.status + ').');
-    if (!response.ok) throw new Error(data.error || 'Could not retrieve captions.');
-
-    const network = build(data.text);
+    const text = await pasteCaptions(id);
+    if (!text) return 'Cancelled.';
+    const network = build(text);
     if (!network.links.length) throw new Error('Not enough caption text to build a network.');
 
     if (!window.ForceGraph3D) {
