@@ -4,11 +4,18 @@
   "description": "AEGIS — Adaptive Emergent Graph & Intelligence System: an experimental language and cognition research project.",
   "private": true,
   "license": "MIT",
-  "engines": { "node": ">=18" },
-  "bin": { "aegis": "bin/aegis.js" },
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "aegis": "bin/aegis.js"
+  },
   "scripts": {
     "start": "node scripts/serve.js",
     "cli": "node bin/aegis.js",
     "test": "node test/smoke.test.js"
+  },
+  "dependencies": {
+    "@vercel/speed-insights": "^2.1.1"
   }
 }
