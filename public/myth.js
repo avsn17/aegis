@@ -85,16 +85,29 @@
 
   const voiceAvailable = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
   let voiceOn = false;
+  let englishVoice = null;
   const voice = document.createElement('button');
   voice.type = 'button';
-  voice.textContent = voiceAvailable ? 'Turn on spoken help' : 'Spoken help unavailable in this browser';
-  voice.disabled = !voiceAvailable;
   voice.setAttribute('aria-pressed', 'false');
+  function updateVoices() {
+    englishVoice = window.selectBritishMaleVoice(voiceAvailable ? window.speechSynthesis.getVoices() : []);
+    voice.disabled = !englishVoice;
+    if (!englishVoice) voiceOn = false;
+    voice.setAttribute('aria-pressed', String(voiceOn));
+    voice.textContent = englishVoice ? (voiceOn ? 'Turn off spoken help' : 'Turn on spoken help') : 'British male voice unavailable';
+  }
+  updateVoices();
+  if (voiceAvailable) window.speechSynthesis.addEventListener('voiceschanged', updateVoices);
   function speakReply() {
     if (!voiceAvailable) return;
     window.speechSynthesis.cancel();
     const text = reply.querySelector('p')?.textContent;
-    if (voiceOn && text) window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    if (voiceOn && text && englishVoice) {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-GB';
+      utterance.voice = englishVoice;
+      window.speechSynthesis.speak(utterance);
+    }
   }
   voice.addEventListener('click', () => {
     voiceOn = !voiceOn;

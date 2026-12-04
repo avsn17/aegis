@@ -74,15 +74,15 @@
     speechSynthesis.speak(utterance);
   };
   const updateVoices = () => {
-    const voices = voiceAvailable ? speechSynthesis.getVoices().filter((item) => /^en-GB(?:-|$)/i.test(item.lang)) : [];
+    const voices = voiceAvailable ? speechSynthesis.getVoices() : [];
     const previousVoice = englishVoice;
-    englishVoice = voices.find((item) => /natural|neural|enhanced/i.test(item.name)) || voices[0] || null;
+    englishVoice = window.selectBritishMaleVoice(voices);
     voice.disabled = !englishVoice;
     voice.setAttribute('aria-pressed', String(Boolean(englishVoice && voiceOn)));
-    voice.textContent = englishVoice ? (voiceOn ? 'Turn off Myth’s voice' : 'Turn on Myth’s voice') : 'English (UK) voice unavailable';
+    voice.textContent = englishVoice ? (voiceOn ? 'Turn off Myth’s voice' : 'Turn on Myth’s voice') : 'British male voice unavailable';
     intro.textContent = englishVoice
-      ? 'A chapter-by-chapter video tour with captions and English (UK) browser narration. Press play to hear Myth.'
-      : 'A chapter-by-chapter video tour with captions and a full transcript. An English (UK) voice is unavailable on this device.';
+      ? 'A chapter-by-chapter video tour with captions and British male browser narration. Press play to hear Myth.'
+      : 'A chapter-by-chapter video tour with captions and a full transcript. An British male voice is unavailable on this device.';
     if (!previousVoice && englishVoice && !video.paused && voiceOn) speak();
   };
   updateVoices();

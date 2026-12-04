@@ -4,6 +4,18 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const E = require('../public/engine.js');
+const selectBritishMaleVoice = require('../public/voice.js');
+
+const voices = [
+  { name: 'Google UK English Female', lang: 'en-GB' },
+  { name: 'Google UK English Male', lang: 'en-GB' },
+  { name: 'Microsoft Ryan Online (Natural)', lang: 'en-GB' },
+  { name: 'Microsoft Guy Online (Natural)', lang: 'en-US' }
+];
+assert.strictEqual(selectBritishMaleVoice(voices), voices[2], 'prefers a natural British male voice');
+assert.strictEqual(selectBritishMaleVoice(voices.slice(0, 2)), voices[1], 'selects a British male voice');
+assert.strictEqual(selectBritishMaleVoice([voices[0], voices[3]]), null, 'does not fall back to a female or non-British voice');
+assert.strictEqual(selectBritishMaleVoice([{ name: 'English', lang: 'en-GB' }]), null, 'does not guess an unlabeled voice is male');
 
 (async () => {
   const seed = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'seed.json'), 'utf8'));

@@ -223,16 +223,16 @@
   let voiceOn = false;
   let englishVoice = null;
   function updateVoices() {
-    const voices = speechAvailable ? window.speechSynthesis.getVoices().filter((voice) => /^en-GB(?:-|$)/i.test(voice.lang)) : [];
-    englishVoice = voices.find((voice) => /natural|neural|enhanced/i.test(voice.name)) || voices[0] || null;
+    const voices = speechAvailable ? window.speechSynthesis.getVoices() : [];
+    englishVoice = window.selectBritishMaleVoice(voices);
     voiceButton.disabled = !englishVoice;
     if (!englishVoice) {
       voiceOn = false;
       voiceButton.setAttribute('aria-pressed', 'false');
       voiceButton.textContent = 'Turn on English voice';
-      voiceStatus.textContent = 'An English (UK) voice is not available on this device. Text responses are still available.';
+      voiceStatus.textContent = 'An British male voice is not available on this device. Text responses are still available.';
     } else {
-      voiceStatus.textContent = voiceOn ? 'English (UK) voice is on.' : 'English (UK) voice is available. Turn it on to hear AEGIS.';
+      voiceStatus.textContent = voiceOn ? 'British male voice is on.' : 'British male voice is available. Turn it on to hear AEGIS.';
     }
   }
   updateVoices();
@@ -242,7 +242,7 @@
     if (!voiceOn) window.speechSynthesis.cancel();
     voiceButton.setAttribute('aria-pressed', String(voiceOn));
     voiceButton.textContent = voiceOn ? 'Turn off English voice' : 'Turn on English voice';
-    voiceStatus.textContent = voiceOn ? 'English (UK) voice is on.' : 'English (UK) voice is available. Turn it on to hear AEGIS.';
+    voiceStatus.textContent = voiceOn ? 'British male voice is on.' : 'British male voice is available. Turn it on to hear AEGIS.';
   });
   function say(text, who) {
     chat.querySelector('.chat-empty')?.remove();
