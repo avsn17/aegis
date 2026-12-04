@@ -53,7 +53,8 @@
   title.textContent = 'Myth — AEGIS Help';
 
   const intro = document.createElement('p');
-  intro.textContent = 'Choose a topic or ask a question about using AEGIS.';
+  // AEGIS_TASK_MENU
+  intro.textContent = 'What do you want to do? Pick an option or ask me below.';
 
   const close = document.createElement('button');
   close.type = 'button';
@@ -69,7 +70,7 @@
   label.textContent = 'Ask Myth';
   const input = document.createElement('input');
   input.id = 'myth-question';
-  input.placeholder = 'How do I add a word?';
+  input.placeholder = 'e.g. How do I explain a link?';
   input.required = true;
   input.maxLength = 200;
 
@@ -163,7 +164,15 @@
   for (const topic of topics) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = topic.label;
+    const taskLabels = {
+      'Get started': 'Try a sample map',
+      'Add a word': 'Add a word',
+      'Explore the graph': 'Explore the map',
+      'Explain a link': 'Understand a connection',
+      'Import a transcript': 'Paste YouTube captions',
+      'Back up my words': 'Back up my dictionary'
+    };
+    button.textContent = taskLabels[topic.label] || topic.label;
     button.addEventListener('click', () => show(topic));
     shortcuts.append(button);
   }

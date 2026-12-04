@@ -155,7 +155,36 @@
     make('p', 'Your dictionary stays in this browser. Export a backup before clearing it.'),
     data
   );
-  actions.append(more);
+  // AEGIS_TASK_MENU
+  const menu = make('details');
+  menu.append(make('summary', 'Menu'));
+
+  function group(title, ...items) {
+    const section = make('section');
+    const heading = make('h3', title);
+    heading.style.margin = '.7rem 0 .25rem';
+    const controls = row();
+    controls.append(...items.filter(Boolean));
+    section.append(heading, controls);
+    menu.append(section);
+  }
+
+  const dictionary = findButton(/^Dictionary$/, actions);
+  const conversation = findButton(/^Conversation$/, actions);
+  const profile = findButton(/^Vocabulary profile$/, extras);
+  const consoleButton = findButton(/^Console$/, extras);
+  const captionForm = more.querySelector('form');
+  const captionNote = captionForm?.previousElementSibling;
+
+  group('Explore', dictionary, conversation, profile);
+  if (games.children.length) group('Play', ...Array.from(games.children));
+  if (captionForm) group('Bring in words', captionNote, captionForm);
+  if (review) group('Myth’s examples', review);
+  group('Manage data', more.querySelector('p'), data);
+  group('Advanced', consoleButton);
+
+  play.remove();
+  actions.append(menu);
 
   const mistakes = get('mode-mistakes');
   if (mistakes) mistakes.textContent = 'Needs a definition';
