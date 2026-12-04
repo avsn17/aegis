@@ -38,24 +38,33 @@
   close.addEventListener('click', () => dialog.close());
   heading.append(headingText, close);
 
-  const intro = make('p', 'A chapter-by-chapter video tour, with on-screen captions and an optional voice.');
+  const intro = make('p', 'A chapter-by-chapter video tour with captions and browser narration. Press play to hear Myth.');
   const video = document.createElement('video');
   video.controls = true;
   video.preload = 'metadata';
   video.src = 'myth-guide.mp4';
   video.setAttribute('aria-label', 'Myth’s guide to AEGIS');
+  const track = document.createElement('track');
+  track.kind = 'captions';
+  track.label = 'English';
+  track.srclang = 'en';
+  track.default = true;
+  track.src = 'myth-guide.vtt';
+  video.append(track);
   const caption = make('p', 'Myth: ' + chapters[0][1], 'guide-caption');
   caption.setAttribute('aria-live', 'polite');
   const notice = make('p', 'Captions are also shown in the video. Use the transcript below to read the whole guide.', 'guide-note');
-  const voice = make('button', 'Turn on Myth’s voice');
+  const voice = make('button', 'Turn off Myth’s voice');
   voice.type = 'button';
-  voice.setAttribute('aria-pressed', 'false');
+  voice.setAttribute('aria-pressed', 'true');
   const voiceAvailable = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
   if (!voiceAvailable) {
     voice.disabled = true;
+    voice.setAttribute('aria-pressed', 'false');
     voice.textContent = 'Voice unavailable in this browser';
+    intro.textContent = 'A chapter-by-chapter video tour with captions and a full transcript. Browser narration is unavailable here.';
   }
-  let voiceOn = false;
+  let voiceOn = voiceAvailable;
   let spokenChapter = -1;
   const speak = () => {
     if (!voiceAvailable) return;

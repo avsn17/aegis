@@ -56,27 +56,39 @@
       </nav>
 
       <div class="tabpane" id="tab-console" role="tabpanel" aria-labelledby="view-console" hidden>
-        <div id="console-out" class="console-out" aria-live="polite"></div>
+        <div class="view-intro"><h3>Console</h3><p>Run commands to explore and manage your network.</p></div>
+        <div class="command-shortcuts" aria-label="Example commands">
+          <button type="button" data-command="help">Command help</button>
+          <button type="button" data-command="./w$dictionary">List words</button>
+          <button type="button" data-command="./w/net">Network summary</button>
+        </div>
+        <div id="console-out" class="console-out" aria-live="polite" aria-label="Console output"></div>
         <div class="prompt-row">
-          <span class="prompt">&gt;</span>
+          <span class="prompt" aria-hidden="true">&gt;</span>
           <input id="console-in" type="text" aria-label="Console command" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type a command, or enter help">
+          <button id="console-run" type="button">Run</button>
         </div>
       </div>
 
       <div class="tabpane" id="tab-dictionary" role="tabpanel" aria-labelledby="view-dictionary">
-        <div class="dictionary-intro"><h3>Your dictionary</h3><p>Select a word to see it in the network.</p></div>
+        <div class="dictionary-intro"><h3>Your dictionary</h3><p>Find a word, then show it on the map.</p></div>
+        <label class="field-label" for="dict-search">Search your words</label>
+        <input id="dict-search" type="search" placeholder="Search words and definitions" autocomplete="off">
+        <p id="dict-count" class="view-meta" aria-live="polite"></p>
         <div class="prompt-row">
           <input id="quick-word" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Add a word…">
           <button id="quick-add" type="button">Add</button>
         </div>
         <ul id="dict-list" class="dict-list"></ul>
-        <h3 class="sub-h">Mistake dictionary <span id="mistake-count" class="muted"></span></h3>
+        <h3 class="sub-h">Needs a definition <span id="mistake-count" class="muted"></span></h3>
         <p class="muted small">Words without a definition. Give one a meaning with <code>./w$add word -d "…"</code> and it moves to the main dictionary.</p>
         <ul id="mistake-list" class="dict-list"></ul>
       </div>
 
       <div class="tabpane" id="tab-conversation" role="tabpanel" aria-labelledby="view-conversation" hidden>
-        <div id="chat-log" class="chat-log" aria-live="polite"></div>
+        <div class="view-intro"><h3>Explore a conversation</h3><p>Responses are generated from your word network, not by a human or an AI language model.</p></div>
+        <div class="conversation-actions"><button id="chat-clear" type="button">Clear conversation</button></div>
+        <div id="chat-log" class="chat-log" aria-live="polite" aria-label="Conversation"><p class="chat-empty">Start with a word from your dictionary, or choose Think aloud.</p></div>
         <div class="prompt-row">
           <input id="chat-in" type="text" aria-label="Message to AEGIS" autocomplete="off" spellcheck="false" placeholder="Say something…">
           <button id="chat-send" type="button">Send</button>

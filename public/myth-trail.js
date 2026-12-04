@@ -19,15 +19,18 @@
   const title = make('h2', 'Myth’s Word Trail');
   title.id = 'myth-trail-title';
   const instructions = make('p',
-    'Choose a starting word and follow Myth through your dictionary. He never revisits a word or treats suggested links as facts.');
+    'Choose a starting word from your dictionary and follow Myth through its connections. Myth never revisits a word or treats suggested links as facts. Select a stop to reread the evidence.');
   const form = make('form');
   form.className = 'trail-form';
   const label = make('label', 'Starting word ');
   const input = make('input');
   input.required = true;
   input.maxLength = 80;
-  input.placeholder = 'e.g. piano';
-  label.append(input);
+  input.placeholder = 'e.g. meaning';
+  input.setAttribute('list', 'trail-words');
+  const suggestions = make('datalist');
+  suggestions.id = 'trail-words';
+  label.append(input, suggestions);
   const lengthLabel = make('label', 'Connections ');
   const length = make('select');
   for (const count of [1, 2, 3, 4, 5, 6]) {
@@ -413,6 +416,13 @@
   window.addEventListener('resize', resize);
 
   const launch = button('Myth’s Word Trail', () => {
+    const detail = {};
+    window.dispatchEvent(new CustomEvent('aegis:trail-words', { detail }));
+    suggestions.replaceChildren(...(detail.words || []).map(name => {
+      const option = make('option');
+      option.value = name;
+      return option;
+    }));
     if (!dialog.open) dialog.showModal();
     graph?.resumeAnimation();
     resize();

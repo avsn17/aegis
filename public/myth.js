@@ -83,6 +83,26 @@
   reply.setAttribute('role', 'status');
   reply.setAttribute('aria-live', 'polite');
 
+  const voiceAvailable = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  let voiceOn = false;
+  const voice = document.createElement('button');
+  voice.type = 'button';
+  voice.textContent = voiceAvailable ? 'Turn on spoken help' : 'Spoken help unavailable in this browser';
+  voice.disabled = !voiceAvailable;
+  voice.setAttribute('aria-pressed', 'false');
+  function speakReply() {
+    if (!voiceAvailable) return;
+    window.speechSynthesis.cancel();
+    const text = reply.querySelector('p')?.textContent;
+    if (voiceOn && text) window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+  }
+  voice.addEventListener('click', () => {
+    voiceOn = !voiceOn;
+    voice.setAttribute('aria-pressed', String(voiceOn));
+    voice.textContent = voiceOn ? 'Turn off spoken help' : 'Turn on spoken help';
+    speakReply();
+  });
+
   function show(topic) {
     reply.replaceChildren();
     const text = document.createElement('p');
@@ -159,6 +179,7 @@
       code.style.overflowWrap = 'anywhere';
       reply.append(code);
     }
+    speakReply();
   }
 
   for (const topic of topics) {
@@ -186,8 +207,11 @@
   });
 
   trigger.addEventListener('click', () => dialog.showModal());
-  dialog.addEventListener('close', () => trigger.focus());
-  dialog.append(title, close, intro, shortcuts, form, reply);
+  dialog.addEventListener('close', () => {
+    if (voiceAvailable) window.speechSynthesis.cancel();
+    trigger.focus();
+  });
+  dialog.append(title, close, intro, voice, shortcuts, form, reply);
   // AEGIS_MYTH_MOTION
   const spriteURL = 'https://codaio.imgix.net/agent-images/45121/bl-bxBu-5JSeZ/cbe4e0ae4137881a6d7e2de36875e9a1e97eba17a16b943034b95060e13bb15bd3ea2c519b649e6d096f2eab91bd77277a3461a84266ccc4e04dfbcc1e33b71ae6f5da7972945ba572e935f416aa742255943c459581a064f7addacabe62eeb2fa3d153e';
 
