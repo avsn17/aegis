@@ -601,6 +601,7 @@
       ['./w$dictionary [filter]', 'List or filter stored words.'],
       ['./w/net', 'Explore the semantic network.'],
       ['./w$definition <word1> <word2>', 'Explain a connection and its evidence.'],
+      ['./w$transcript <YouTube URL>', 'Build a 3D word graph from captions.'],
       ['./w -dictionary', 'List words without definitions.'],
       ['./w -net', 'Explore their separate network.'],
       ['./w/conversation [message]', 'Generate a message or chat.'],

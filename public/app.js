@@ -57,6 +57,28 @@
 
   async function exec(line) {
     print('> ' + line, 'cmd');
+    // AEGIS_TRANSCRIPT_COMMAND
+    const transcript = line.match(/^\.\/w\$transcript(?:\s+(.*))?$/i);
+    if (transcript) {
+      print('Looking for existing YouTube captions…');
+      try {
+        if (!window.AEGISTranscript) {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = '/transcript.js';
+            script.onload = resolve;
+            script.onerror = () => reject(new Error('Could not load transcript support.'));
+            document.head.append(script);
+          });
+        }
+        const summary = await window.AEGISTranscript((transcript[1] || '').trim());
+        print('Transcript network: ' + summary);
+      } catch (error) {
+        print(error.message, 'err');
+      }
+      return;
+    }
+
     const res = await E.runCommand(line, { state, save: saveState, fetch: window.fetch.bind(window) });
     print(res.text, res.ok ? '' : 'err');
     if (res.view === 'mistake-net') setMode('mistakes', true);

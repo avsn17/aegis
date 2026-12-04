@@ -47,6 +47,7 @@ Enter these in the web app’s Console or interactive CLI:
 | `./w$dictionary [filter]` | List or filter stored words. |
 | `./w/net` | Explore network statistics and patterns. |
 | `./w$definition <word1> <word2>` | Explain a direct connection and its evidence. |
+| `./w$transcript <YouTube URL>` | Build a separate 3D word network from existing YouTube captions (web Console only). |
 | `./w -dictionary` | List words without definitions. |
 | `./w -net` | Explore their separate network. |
 | `./w/conversation [message]` | Generate a message or respond to a prompt. |
@@ -80,6 +81,13 @@ Enter these in the AEGIS Console:
 In a Bash terminal, use `node bin/aegis.js add <word>` instead of an unquoted command containing `$`, which Bash interprets as variable expansion.
 
 [Back to top](#aegis)
+
+
+### YouTube Caption Networks
+
+In the web Console, enter `./w$transcript` followed by a YouTube video URL.
+AEGIS uses existing captions only. If none are available, it reports an error instead of downloading video or audio or running speech-to-text.
+Click an edge to see how often its words appeared within four word positions. This measures proximity, not shared meaning.
 
 ## Explore the Network
 
