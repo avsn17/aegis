@@ -62,7 +62,7 @@
   entry.append(word, add, seed);
   entry.addEventListener('submit', event => {
     event.preventDefault();
-    add.click();
+    if (!event.isComposing && event.keyCode !== 229) add.click();
   });
   // The existing app already handles Enter on the word field.
   word.addEventListener('keydown', event => {
@@ -83,6 +83,8 @@
     myth.style.position = 'static';
     actions.append(myth);
   }
+  const guide = get('myth-guide-launch');
+  if (guide) actions.append(guide);
 
   function mythShortcut(label, pattern) {
     const target = mythDialog && findButton(pattern, mythDialog);

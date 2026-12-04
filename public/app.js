@@ -609,7 +609,7 @@
       const queue = [[word, 0]];
       for (let i = 0; i < queue.length && nearby.size < 120; i++) {
         const [from, depth] = queue[i];
-        if (depth >= 3) continue;
+        if (depth >= Math.min(6, Math.max(1, Number(detail.maxSteps) || 3))) continue;
         for (const to of neighbors.get(from) || []) {
           if (nearby.has(to)) continue;
           nearby.add(to);

@@ -27,7 +27,7 @@
     {
       label: 'Import a transcript',
       match: /\b(youtube|transcript|captions|video)\b/i,
-      answer: 'On YouTube, look for Show transcript and copy the captions. Then enter the command below with your video URL, paste the text, and click Build network. AEGIS does not fetch captions automatically.',
+      answer: 'Open Menu, enter a YouTube URL under Bring in words, and choose Paste captions. Copy the transcript from YouTube, paste it into AEGIS, and click Build network. AEGIS does not fetch captions automatically.',
       command: './w$transcript <YouTube URL>'
     },
     {
