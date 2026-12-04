@@ -58,24 +58,35 @@
   voice.type = 'button';
   voice.setAttribute('aria-pressed', 'true');
   const voiceAvailable = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
-  if (!voiceAvailable) {
-    voice.disabled = true;
-    voice.setAttribute('aria-pressed', 'false');
-    voice.textContent = 'Voice unavailable in this browser';
-    intro.textContent = 'A chapter-by-chapter video tour with captions and a full transcript. Browser narration is unavailable here.';
-  }
-  let voiceOn = voiceAvailable;
+  let voiceOn = true;
+  let englishVoice = null;
   let spokenChapter = -1;
   const speak = () => {
-    if (!voiceAvailable) return;
+    if (!voiceAvailable || !englishVoice) return;
     speechSynthesis.cancel();
     if (!voiceOn || video.paused || video.ended) return;
     const index = Math.min(chapters.length - 1, Math.floor(video.currentTime / secondsPerChapter));
     spokenChapter = index;
     const utterance = new SpeechSynthesisUtterance(chapters[index][1]);
+    utterance.lang = 'en-GB';
+    utterance.voice = englishVoice;
     utterance.rate = Math.min(10, Math.max(0.1, 1.15 * video.playbackRate));
     speechSynthesis.speak(utterance);
   };
+  const updateVoices = () => {
+    const voices = voiceAvailable ? speechSynthesis.getVoices().filter((item) => /^en-GB(?:-|$)/i.test(item.lang)) : [];
+    const previousVoice = englishVoice;
+    englishVoice = voices.find((item) => /natural|neural|enhanced/i.test(item.name)) || voices[0] || null;
+    voice.disabled = !englishVoice;
+    voice.setAttribute('aria-pressed', String(Boolean(englishVoice && voiceOn)));
+    voice.textContent = englishVoice ? (voiceOn ? 'Turn off Myth’s voice' : 'Turn on Myth’s voice') : 'English (UK) voice unavailable';
+    intro.textContent = englishVoice
+      ? 'A chapter-by-chapter video tour with captions and English (UK) browser narration. Press play to hear Myth.'
+      : 'A chapter-by-chapter video tour with captions and a full transcript. An English (UK) voice is unavailable on this device.';
+    if (!previousVoice && englishVoice && !video.paused && voiceOn) speak();
+  };
+  updateVoices();
+  if (voiceAvailable) speechSynthesis.addEventListener('voiceschanged', updateVoices);
   voice.addEventListener('click', () => {
     voiceOn = !voiceOn;
     voice.setAttribute('aria-pressed', String(voiceOn));
