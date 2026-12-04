@@ -38,7 +38,7 @@
   close.addEventListener('click', () => dialog.close());
   heading.append(headingText, close);
 
-  const intro = make('p', 'A chapter-by-chapter video tour with captions and browser narration. Press play to hear Myth.');
+  const intro = make('p', 'A chapter-by-chapter video tour with captions and recorded British English narration. Press play to hear Myth.');
   const video = document.createElement('video');
   video.controls = true;
   video.preload = 'metadata';
@@ -57,51 +57,85 @@
   const voice = make('button', 'Turn off Myth’s voice');
   voice.type = 'button';
   voice.setAttribute('aria-pressed', 'true');
-  const voiceAvailable = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  // AEGIS_MYTH_GUIDE_RECORDED_VOICE
+  const narration = new Audio();
+  narration.preload = 'none';
   let voiceOn = true;
-  let englishVoice = null;
-  let spokenChapter = -1;
-  const speak = () => {
-    if (!voiceAvailable || !englishVoice) return;
-    speechSynthesis.cancel();
-    if (!voiceOn || video.paused || video.ended) return;
-    const index = Math.min(chapters.length - 1, Math.floor(video.currentTime / secondsPerChapter));
-    spokenChapter = index;
-    const utterance = new SpeechSynthesisUtterance(chapters[index][1]);
-    utterance.lang = 'en-GB';
-    utterance.voice = englishVoice;
-    utterance.rate = Math.min(10, Math.max(0.1, 1.15 * video.playbackRate));
-    speechSynthesis.speak(utterance);
-  };
-  const updateVoices = () => {
-    const voices = voiceAvailable ? speechSynthesis.getVoices() : [];
-    const previousVoice = englishVoice;
-    englishVoice = window.selectBritishMaleVoice(voices);
-    voice.disabled = !englishVoice;
-    voice.setAttribute('aria-pressed', String(Boolean(englishVoice && voiceOn)));
-    voice.textContent = englishVoice ? (voiceOn ? 'Turn off Myth’s voice' : 'Turn on Myth’s voice') : 'British male voice unavailable';
-    intro.textContent = englishVoice
-      ? 'A chapter-by-chapter video tour with captions and British male browser narration. Press play to hear Myth.'
-      : 'A chapter-by-chapter video tour with captions and a full transcript. An British male voice is unavailable on this device.';
-    if (!previousVoice && englishVoice && !video.paused && voiceOn) speak();
-  };
-  updateVoices();
-  if (voiceAvailable) speechSynthesis.addEventListener('voiceschanged', updateVoices);
-  voice.addEventListener('click', () => {
-    voiceOn = !voiceOn;
-    voice.setAttribute('aria-pressed', String(voiceOn));
-    voice.textContent = voiceOn ? 'Turn off Myth’s voice' : 'Turn on Myth’s voice';
-    speak();
-  });
-  video.addEventListener('play', speak);
-  video.addEventListener('pause', () => { if (voiceAvailable) speechSynthesis.cancel(); });
-  video.addEventListener('seeked', speak);
-  video.addEventListener('timeupdate', () => {
-    const index = Math.min(chapters.length - 1, Math.floor(video.currentTime / secondsPerChapter));
+  let chapterIndex = -1;
+  let blocked = false;
+
+  function updateVoiceButton() {
+    voice.textContent = blocked ? 'Enable narration'
+      : voiceOn ? 'Turn off Myth’s voice' : 'Turn on Myth’s voice';
+    voice.setAttribute('aria-pressed', String(voiceOn && !blocked));
+  }
+
+  function sync(force = false) {
+    const index = Math.min(chapters.length - 1,
+      Math.floor(video.currentTime / secondsPerChapter));
     const text = 'Myth: ' + chapters[index][1];
     if (caption.textContent !== text) caption.textContent = text;
-    if (voiceOn && index !== spokenChapter && !video.paused) speak();
+
+    narration.volume = video.volume;
+    narration.muted = video.muted;
+
+    if (!voiceOn || video.paused || video.ended || video.seeking || video.readyState < 3) {
+      narration.pause();
+      return;
+    }
+    if (blocked) return;
+
+    if (chapterIndex !== index) {
+      chapterIndex = index;
+      narration.src = 'myth-guide-audio/chapter-' + (index + 1) + '.wav';
+      force = true;
+    }
+
+    // Fit long recordings within their chapter; leave shorter ones at normal speed.
+    const fit = Number.isFinite(narration.duration)
+      ? Math.max(1, narration.duration / (secondsPerChapter - 0.2)) : 1;
+    const position = (video.currentTime - index * secondsPerChapter) * fit;
+    narration.playbackRate = Math.min(4, Math.max(0.25, video.playbackRate * fit));
+
+    if (Number.isFinite(narration.duration)) {
+      if (position >= narration.duration) {
+        narration.pause();
+        return;
+      }
+      if (force || Math.abs(narration.currentTime - position) > 0.35) {
+        narration.currentTime = position;
+      }
+    }
+
+    if (narration.paused) {
+      narration.play().catch(error => {
+        if (error.name === 'AbortError') return;
+        blocked = true;
+        updateVoiceButton();
+        intro.textContent = 'Narration could not start. Try Enable narration or read the captions.';
+      });
+    }
+  }
+
+  narration.addEventListener('loadedmetadata', () => sync(true));
+  for (const event of ['play', 'playing', 'seeked', 'ratechange', 'volumechange']) {
+    video.addEventListener(event, () => sync(true));
+  }
+  for (const event of ['pause', 'waiting', 'seeking', 'ended']) {
+    video.addEventListener(event, () => narration.pause());
+  }
+  video.addEventListener('timeupdate', () => sync());
+
+  voice.addEventListener('click', () => {
+    if (blocked) blocked = false;
+    else voiceOn = !voiceOn;
+    updateVoiceButton();
+    if (voiceOn && video.paused && !video.ended) {
+      video.play().catch(() => {});
+    }
+    sync(true);
   });
+
   const chapterTitle = make('h3', 'Jump to a chapter');
   const chapterList = make('div', '', 'guide-chapters');
   const transcript = make('details', '', 'guide-transcript');
@@ -120,7 +154,7 @@
   });
   dialog.addEventListener('close', () => {
     video.pause();
-    if (voiceAvailable) speechSynthesis.cancel();
+    narration.pause();
     launch.focus();
   });
   launch.addEventListener('click', () => dialog.showModal());
