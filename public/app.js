@@ -169,7 +169,14 @@
       sel.type = 'button';
       sel.textContent = 'Show';
       sel.setAttribute('aria-label', 'Show ' + id + ' in the network');
-      sel.addEventListener('click', () => { setMode(mode, true); refresh(); graph.select(id); $('canvas-wrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+      sel.addEventListener('click', () => {
+        setMode(mode, true);
+        refresh();
+        graph.select(id);
+        const replacement = Array.from(ul.querySelectorAll('button')).find((button) => button.getAttribute('aria-label') === 'Show ' + id + ' in the network');
+        if (replacement) replacement.focus({ preventScroll: true });
+        $('canvas-wrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
       const del = document.createElement('button');
       del.type = 'button';
       del.textContent = '×';

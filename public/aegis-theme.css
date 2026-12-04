@@ -87,7 +87,7 @@ a { color: var(--accent); }
 .dict-list { max-height: min(55vh, 500px); margin-top: 16px; }
 .dict-list li { align-items: center; padding: 12px 0; }
 .dict-list .w small { font-size: .8rem; line-height: 1.5; }
-.dict-list button { min-height: 36px; padding: .35rem .7rem; color: var(--accent); }
+.dict-list button { min-height: 44px; min-width: 44px; padding: .35rem .7rem; color: var(--accent); }
 .console-out, .chat-log { background: var(--bg); border-color: var(--line); }
 .msg.you { background: var(--accent); color: var(--accent-fg); }
 .foot { max-width: 1368px; margin: auto; padding: 0 20px 32px; font-size: .8rem; }

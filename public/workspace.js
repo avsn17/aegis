@@ -66,7 +66,7 @@
   });
   // The existing app already handles Enter on the word field.
   word.addEventListener('keydown', event => {
-    if (event.key === 'Enter' && !event.isComposing) event.preventDefault();
+    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) event.preventDefault();
   });
   if (oldEntry && !oldEntry.children.length) oldEntry.remove();
 
