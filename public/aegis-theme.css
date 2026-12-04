@@ -1,141 +1,109 @@
 :root {
-  color-scheme: dark;
-  --bg: #101914;
-  --fg: #eef5e9;
-  --muted: #b6c8bc;
-  --line: #40564a;
-  --shell: #0c120f;
-  --panel-retro: #17241d;
-  --control-retro: #23352a;
-  --lime: #d3f986;
-  --danger-retro: #ffb6af;
+  color-scheme: light;
+  --bg: #f1f5f5;
+  --panel: #ffffff;
+  --fg: #193338;
+  --muted: #526b6d;
+  --line: #d6e2e1;
+  --accent: #176b67;
+  --accent-fg: #ffffff;
+  --danger: #9c3434;
+  --code: #f1f5f5;
+  --radius: 16px;
 }
 
-body {
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--fg); font-size: 15px; }
+h1, h2, h3, p { overflow-wrap: anywhere; }
+button, input, summary { min-height: 44px; }
+button, .btn, #aegis-workspace summary {
   color: var(--fg);
-  background: radial-gradient(ellipse at top, #21382b, var(--shell) 48rem);
-}
-
-.top {
-  background: #101a14;
-  border-bottom: 1px solid var(--line);
-}
-
-.brand h1 { color: var(--lime); letter-spacing: .12em; }
-
-#aegis-workspace {
-  box-sizing: border-box;
-  width: min(calc(100% - 2rem), 88rem);
-  margin: 1rem auto;
-  padding: clamp(1rem, 3vw, 1.65rem);
+  background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 1rem;
-  background: linear-gradient(115deg, #213529, var(--panel-retro));
-  box-shadow: 0 .65rem 2rem #0005;
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 600;
+  padding: .65rem 1rem;
+  cursor: pointer;
 }
-
-#aegis-workspace h2 {
-  margin: 0 0 .65rem;
-  font-size: clamp(1.25rem, 3vw, 1.9rem);
-  line-height: 1.2;
+button:not(:disabled):hover, .btn:hover, #aegis-workspace summary:hover { border-color: var(--accent); color: var(--accent); }
+button:disabled { opacity: .6; cursor: not-allowed; }
+:where(button, input, textarea, select, summary, a):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+input:not([type="checkbox"]):not([type="file"]), textarea, select {
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font: inherit;
+  padding: .7rem .85rem;
 }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+input[type="checkbox"] { accent-color: var(--accent); min-height: auto; width: 18px; height: 18px; }
+a { color: var(--accent); }
+.skip-link { position: absolute; left: 1rem; top: -5rem; z-index: 20; background: var(--panel); padding: .75rem; border-radius: 8px; }
+.skip-link:focus { top: 1rem; }
 
-.workspace-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .5rem;
-  margin-block: .4rem;
-}
+.top { max-width: 1440px; margin: auto; padding: 24px clamp(20px, 4vw, 56px) 18px; }
+.brand { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; }
+.brand h1 { color: var(--accent); font-size: 1.25rem; letter-spacing: .16em; }
+.brand .sub { border-left: 1px solid var(--line); margin: 0; padding-left: 20px; font-size: .82rem; }
+.eyebrow { display: block; color: var(--accent); font-size: .7rem; font-weight: 800; letter-spacing: .14em; }
 
-.workspace-entry #quick-word { flex: 1 1 13rem; }
-#aegis-workspace input { box-sizing: border-box; min-width: 0; max-width: 100%; }
+#aegis-workspace { width: min(calc(100% - 40px), 1328px); margin: 0 auto 20px; padding: clamp(24px, 3vw, 40px); border: 1px solid var(--line); border-radius: 18px; background: var(--panel); }
+.workspace-intro h2 { margin: 8px 0; color: var(--fg); font-size: clamp(1.7rem, 3vw, 2.65rem); letter-spacing: -.045em; line-height: 1.12; }
+.workspace-intro p { color: var(--muted); margin: 0; font-size: 1rem; line-height: 1.5; }
+.workspace-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.workspace-entry { margin-top: 24px; }
+.workspace-entry #quick-word { flex: 1 1 18rem; }
+#aegis-workspace #quick-add { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+#aegis-workspace #quick-add:hover { opacity: .9; }
 #aegis-workspace details { max-width: 100%; }
 #aegis-workspace details[open] { flex-basis: 100%; }
-#aegis-workspace summary { cursor: pointer; }
+#aegis-workspace details[open] summary { display: inline-flex; align-items: center; }
+#aegis-workspace .myth-trigger { color: var(--accent); }
 
-.panel {
-  background: var(--panel-retro);
-  border-color: var(--line);
-  border-radius: 1rem;
-}
+.layout { max-width: 1368px; margin: auto; grid-template-columns: minmax(0, 1.45fr) minmax(340px, .85fr); gap: 20px; padding: 0 20px 24px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+.panel-head { gap: 10px; margin-bottom: 20px; }
+.panel-heading { flex-basis: 100%; margin-bottom: 4px; }
+.panel-heading h2, .side-heading h2 { font-size: 1.3rem; letter-spacing: -.025em; margin-top: 5px; }
+.panel-head .muted { font-size: .8rem; }
+.toggle { font-size: .8rem; }
+.seg { border-radius: 9px; }
+.seg button { min-height: 38px; padding: .45rem .7rem; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+#canvas-wrap { background-color: var(--bg); background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 20px 20px; border: 1px solid var(--line); border-radius: 12px; height: min(56vh, 510px); }
+.legend { font-size: .76rem; gap: 8px 14px; margin-top: 16px; line-height: 1.5; }
+.node-info { font-size: .87rem; line-height: 1.5; margin-top: 18px; padding-top: 16px; }
+.graph-help { margin: 8px 0 0; color: var(--muted); font-size: .82rem; }
+.side-heading p { color: var(--muted); margin: 5px 0 20px; font-size: .9rem; }
+.tabs { border-bottom: 1px solid var(--line); gap: 0; margin-bottom: 20px; flex-wrap: nowrap; overflow-x: auto; }
+.tabs button { background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--muted); flex: 0 0 auto; padding: .6rem .7rem; }
+.tabs button[aria-selected="true"] { background: transparent; border-color: var(--accent); color: var(--accent); }
+.dictionary-intro { margin-bottom: 16px; }
+.dictionary-intro h3 { font-size: 1rem; margin: 0; }
+.dictionary-intro p { color: var(--muted); font-size: .85rem; margin: 4px 0 0; }
+.dict-list { max-height: min(55vh, 500px); margin-top: 16px; }
+.dict-list li { align-items: center; padding: 12px 0; }
+.dict-list .w small { font-size: .8rem; line-height: 1.5; }
+.dict-list button { min-height: 36px; padding: .35rem .7rem; color: var(--accent); }
+.console-out, .chat-log { background: var(--bg); border-color: var(--line); }
+.msg.you { background: var(--accent); color: var(--accent-fg); }
+.foot { max-width: 1368px; margin: auto; padding: 0 20px 32px; font-size: .8rem; }
+dialog { box-sizing: border-box; max-width: calc(100vw - 1rem); max-height: 92vh; overflow: auto; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+dialog::backdrop { background: #19333899; }
+button.danger { color: var(--danger); }
 
-#canvas-wrap {
-  background-color: var(--bg);
-  background-image: radial-gradient(#40564a66 1px, transparent 1px);
-  background-size: 19px 19px;
-  border-block: 1px solid var(--line);
-}
-
-button, .btn, #aegis-workspace summary {
-  font: inherit;
-  color: var(--fg);
-  background: var(--control-retro);
-  border: 1px solid var(--line);
-  border-radius: .55rem;
-  padding: .5rem .75rem;
-}
-
-button:not(:disabled):hover, .btn:hover, #aegis-workspace summary:hover {
-  border-color: var(--lime);
-}
-
-button:disabled { opacity: .6; cursor: not-allowed; }
-
-#aegis-workspace #quick-add,
-button[aria-selected="true"],
-.seg button[aria-pressed="true"] {
-  background: var(--lime);
-  color: #172212;
-  border-color: var(--lime);
-  font-weight: 700;
-}
-
-#aegis-workspace .myth-trigger { color: var(--lime); border-color: #9ab75f; }
-
-input:not([type="checkbox"]):not([type="file"]), textarea, select {
-  font: inherit;
-  color: var(--fg);
-  background: #0e1712;
-  border: 1px solid var(--line);
-  border-radius: .55rem;
-  padding: .55rem .7rem;
-}
-
-input::placeholder, textarea::placeholder { color: var(--muted); }
-input[type="checkbox"] { accent-color: var(--lime); }
-a { color: var(--lime); }
-.muted { color: var(--muted); }
-
-:where(button, input, textarea, select, summary, a):focus-visible {
-  outline: 3px solid var(--lime);
-  outline-offset: 3px;
-}
-
-#btn-reset, button.danger { color: var(--danger-retro); border-color: #a45b54; }
-
-dialog {
-  box-sizing: border-box;
-  max-width: calc(100vw - 1rem);
-  max-height: 92vh;
-  overflow: auto;
-  color: var(--fg);
-  background: var(--panel-retro);
-  border: 1px solid #718a74;
-  border-radius: 1rem;
-  box-shadow: 0 1rem 4rem #0009;
-}
-
-dialog::backdrop { background: #050906cc; }
-
-@media (max-width: 760px) {
-  #aegis-workspace { width: calc(100% - 1rem); }
+@media (max-width: 920px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  .top { padding: 18px 20px; }
+  .brand .sub { flex-basis: 100%; border: 0; padding: 0; }
+  #aegis-workspace { width: calc(100% - 24px); padding: 22px; }
   .workspace-entry #quick-word { flex-basis: 100%; }
-  main.layout { grid-template-columns: minmax(0, 1fr); }
-  main.layout > * { min-width: 0; }
-  #aegis-workspace :is(button, summary, input), dialog button { min-height: 44px; }
+  .layout { padding: 0 12px 24px; gap: 12px; }
+  .panel { padding: 18px; }
+  .panel-head .toggle { margin-left: 0; }
+  #canvas-wrap { min-height: 330px; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="aegis-theme.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to workspace</a>
   <header class="top">
     <div class="brand">
       <h1>AEGIS</h1>
@@ -18,16 +19,16 @@
     <div class="actions">
       <button id="btn-seed" type="button" title="Add a small set of example words">Starter words</button>
       <button id="btn-export" type="button">Export</button>
-      <label class="btn" for="file-import">Import</label>
+      <button id="btn-import" type="button">Import</button>
       <input id="file-import" type="file" accept="application/json,.json" hidden>
       <button id="btn-reset" type="button" class="danger">Reset</button>
     </div>
   </header>
 
-  <main class="layout">
-    <section class="panel graph-panel" aria-label="Semantic network">
+  <main class="layout" id="main-content">
+    <section class="panel graph-panel" aria-labelledby="network-title">
       <div class="panel-head">
-        <h2>Semantic network</h2>
+        <div class="panel-heading"><span class="eyebrow">YOUR WORD MAP</span><h2 id="network-title">Semantic network</h2></div>
         <div class="seg" role="group" aria-label="Which network">
           <button type="button" id="mode-main" aria-pressed="true">Main</button>
           <button type="button" id="mode-mistakes" aria-pressed="false" title="Words without a definition">Mistakes</button>
@@ -36,31 +37,34 @@
         <label class="toggle"><input id="toggle-inferred" type="checkbox" checked> inferred links</label>
       </div>
       <div class="canvas-wrap" id="canvas-wrap">
-        <canvas id="net" aria-label="Interactive semantic network"></canvas>
+        <canvas id="net" aria-label="Interactive semantic network" aria-describedby="graph-help">Your word network is shown visually. Use the Dictionary tab to browse and inspect words.</canvas>
         <div id="tooltip" class="tooltip" hidden></div>
         <div id="empty" class="empty" hidden>No words yet. Type <code>./w$add meaning</code> in the console, or press “Starter words”.</div>
       </div>
       <div id="legend" class="legend"></div>
-      <div id="node-info" class="node-info muted">Click a word to inspect it. Drag to rearrange, scroll to zoom, double-click to reset the view.</div>
+      <div id="node-info" class="node-info muted" aria-live="polite">Click a word to inspect it. Drag to rearrange, scroll to zoom, double-click to reset the view.</div>
+      <p id="graph-help" class="graph-help">Prefer a list? Open Dictionary to browse and inspect words using your keyboard.</p>
     </section>
 
     <section class="panel side" aria-label="Controls">
-      <nav class="tabs" role="tablist">
-        <button type="button" role="tab" data-tab="console" aria-selected="true">Console</button>
-        <button type="button" role="tab" data-tab="dictionary" aria-selected="false">Dictionary</button>
-        <button type="button" role="tab" data-tab="conversation" aria-selected="false">Conversation</button>
-        <button type="button" role="tab" data-tab="profile" aria-selected="false">Profile</button>
+      <div class="side-heading"><span class="eyebrow">EXPLORE YOUR WORDS</span><h2>Workspace</h2><p>Browse, discover, and make connections.</p></div>
+      <nav class="tabs" role="tablist" aria-label="Workspace views">
+        <button type="button" role="tab" id="view-dictionary" data-tab="dictionary" aria-controls="tab-dictionary" aria-selected="true" tabindex="0">Dictionary</button>
+        <button type="button" role="tab" id="view-conversation" data-tab="conversation" aria-controls="tab-conversation" aria-selected="false" tabindex="-1">Conversation</button>
+        <button type="button" role="tab" id="view-profile" data-tab="profile" aria-controls="tab-profile" aria-selected="false" tabindex="-1">Profile</button>
+        <button type="button" role="tab" id="view-console" data-tab="console" aria-controls="tab-console" aria-selected="false" tabindex="-1">Console</button>
       </nav>
 
-      <div class="tabpane" id="tab-console">
+      <div class="tabpane" id="tab-console" role="tabpanel" aria-labelledby="view-console" hidden>
         <div id="console-out" class="console-out" aria-live="polite"></div>
         <div class="prompt-row">
           <span class="prompt">&gt;</span>
-          <input id="console-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="./w$add word   ·   ./w$dictionary   ·   ./w/net   ·   ./w/conversation   ·   help">
+          <input id="console-in" type="text" aria-label="Console command" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type a command, or enter help">
         </div>
       </div>
 
-      <div class="tabpane" id="tab-dictionary" hidden>
+      <div class="tabpane" id="tab-dictionary" role="tabpanel" aria-labelledby="view-dictionary">
+        <div class="dictionary-intro"><h3>Your dictionary</h3><p>Select a word to see it in the network.</p></div>
         <div class="prompt-row">
           <input id="quick-word" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Add a word…">
           <button id="quick-add" type="button">Add</button>
@@ -71,16 +75,16 @@
         <ul id="mistake-list" class="dict-list"></ul>
       </div>
 
-      <div class="tabpane" id="tab-conversation" hidden>
+      <div class="tabpane" id="tab-conversation" role="tabpanel" aria-labelledby="view-conversation" hidden>
         <div id="chat-log" class="chat-log" aria-live="polite"></div>
         <div class="prompt-row">
-          <input id="chat-in" type="text" autocomplete="off" spellcheck="false" placeholder="Say something…">
+          <input id="chat-in" type="text" aria-label="Message to AEGIS" autocomplete="off" spellcheck="false" placeholder="Say something…">
           <button id="chat-send" type="button">Send</button>
           <button id="chat-think" type="button" title="Let AEGIS speak on its own">Think aloud</button>
         </div>
       </div>
 
-      <div class="tabpane" id="tab-profile" hidden>
+      <div class="tabpane" id="tab-profile" role="tabpanel" aria-labelledby="view-profile" hidden>
         <div id="profile-body"></div>
       </div>
     </section>

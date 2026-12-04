@@ -93,7 +93,7 @@
 
   $('console-in').addEventListener('keydown', async (ev) => {
     const input = ev.target;
-    if (ev.key === 'Enter') {
+    if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) {
       const line = input.value.trim();
       if (!line) return;
       history.push(line);
@@ -112,10 +112,28 @@
   // ------------------------------------------------------------------- tabs
   const tabButtons = Array.prototype.slice.call(document.querySelectorAll('.tabs button'));
   function showTab(name) {
-    tabButtons.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+    tabButtons.forEach((b) => {
+      const selected = b.dataset.tab === name;
+      b.setAttribute('aria-selected', String(selected));
+      b.tabIndex = selected ? 0 : -1;
+    });
     ['console', 'dictionary', 'conversation', 'profile'].forEach((t) => { $('tab-' + t).hidden = t !== name; });
   }
-  tabButtons.forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  tabButtons.forEach((b, index) => {
+    b.addEventListener('click', () => showTab(b.dataset.tab));
+    b.addEventListener('keydown', (event) => {
+      let next;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabButtons.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + tabButtons.length) % tabButtons.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabButtons.length - 1;
+      else return;
+      event.preventDefault();
+      showTab(tabButtons[next].dataset.tab);
+      tabButtons[next].focus();
+    });
+  });
+  $('btn-import').addEventListener('click', () => $('file-import').click());
 
   // ------------------------------------------------------------- dictionary
   function renderDictionary() {
@@ -150,6 +168,7 @@
       const sel = document.createElement('button');
       sel.type = 'button';
       sel.textContent = 'Show';
+      sel.setAttribute('aria-label', 'Show ' + id + ' in the network');
       sel.addEventListener('click', () => { setMode(mode, true); refresh(); graph.select(id); $('canvas-wrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
       const del = document.createElement('button');
       del.type = 'button';
@@ -172,7 +191,7 @@
     await exec('./w$add ' + word);
   }
   $('quick-add').addEventListener('click', quickAdd);
-  $('quick-word').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') quickAdd(); });
+  $('quick-word').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) quickAdd(); });
 
   // ----------------------------------------------------------- conversation
   const chat = $('chat-log');
@@ -192,7 +211,7 @@
     say(E.reply(state, net, prof, text).text, 'aegis');
   }
   $('chat-send').addEventListener('click', send);
-  $('chat-in').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') send(); });
+  $('chat-in').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) send(); });
   $('chat-think').addEventListener('click', () => say(E.speak(state, net, prof, { count: 4 }).join(' '), 'aegis'));
 
   // ---------------------------------------------------------------- profile
