@@ -58,6 +58,10 @@
   trail.style.cssText = 'display:flex;flex-wrap:wrap;gap:.4rem;margin-block:.6rem';
   trail.setAttribute('aria-label', 'Trail stops');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  // AEGIS_MYTH_SLOW_PACING — milliseconds per phase.
+  const READ_MS = 1500;
+  const TRAVEL_MS = 2000;
+  const ARRIVAL_MS = 2500;
 
   let graph, library, map, word, route = [], steps = [];
   let move = null, lastFrame = 0, raf = 0, request = 0;
@@ -170,9 +174,16 @@
       const a = nodeAt(move.from), b = nodeAt(move.to);
       if (coords(a) && coords(b)) {
         if (!paused) move.elapsed += delta;
-        const t = motion.matches
-          ? Number(move.elapsed >= 650)
-          : Math.max(0, Math.min(1, (move.elapsed - 450) / 850));
+        const travelMs = motion.matches ? 0 : TRAVEL_MS;
+        const arrivalAt = READ_MS + travelMs;
+        const t = travelMs
+          ? Math.max(0, Math.min(1, (move.elapsed - READ_MS) / travelMs))
+          : Number(move.elapsed >= READ_MS);
+
+        if (!move.arrived && move.elapsed >= arrivalAt) {
+          move.arrived = true;
+          spoken('Arrived at ' + move.to + '. ' + move.reason);
+        }
         const p = {
           x: a.x + (b.x - a.x) * t,
           y: a.y + (b.y - a.y) * t,
@@ -187,7 +198,7 @@
             z: p.z - 12 * (b.z - a.z) / length
           }, { x: b.x, y: b.y, z: b.z }, 0);
         }
-        if (move.elapsed >= (motion.matches ? 1250 : 1750)) {
+        if (move.elapsed >= arrivalAt + ARRIVAL_MS) {
           steps.push(move);
           route.push(move.to);
           move = null;
@@ -226,7 +237,7 @@
     if (!move || stopped) return;
     paused = !paused;
     pause.textContent = paused ? 'Resume' : 'Pause';
-    if (!paused) spoken('Next stop: ' + move.to + '. ' + move.reason);
+    if (!paused) spoken((move.arrived ? 'Arrived at ' : 'Next stop: ') + move.to + '. ' + move.reason);
   }
 
   function resize() {
