@@ -27,7 +27,7 @@
     {
       label: 'Import a transcript',
       match: /\b(youtube|transcript|captions|video)\b/i,
-      answer: 'On YouTube, look for Show transcript and copy the captions. Then enter the command below with your video URL, paste the text, and click Build network. AEGIS does not fetch captions automatically.',
+      answer: 'Open Menu, enter a YouTube URL under Bring in words, and choose Paste captions. Copy the transcript from YouTube, paste it into AEGIS, and click Build network. AEGIS does not fetch captions automatically.',
       command: './w$transcript <YouTube URL>'
     },
     {
@@ -82,6 +82,39 @@
   const reply = document.createElement('div');
   reply.setAttribute('role', 'status');
   reply.setAttribute('aria-live', 'polite');
+
+  const voiceAvailable = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  let voiceOn = false;
+  let englishVoice = null;
+  const voice = document.createElement('button');
+  voice.type = 'button';
+  voice.setAttribute('aria-pressed', 'false');
+  function updateVoices() {
+    englishVoice = window.selectBritishMaleVoice(voiceAvailable ? window.speechSynthesis.getVoices() : []);
+    voice.disabled = !englishVoice;
+    if (!englishVoice) voiceOn = false;
+    voice.setAttribute('aria-pressed', String(voiceOn));
+    voice.textContent = englishVoice ? (voiceOn ? 'Turn off spoken help' : 'Turn on spoken help') : 'British male voice unavailable';
+  }
+  updateVoices();
+  if (voiceAvailable) window.speechSynthesis.addEventListener('voiceschanged', updateVoices);
+  function speakReply() {
+    if (!voiceAvailable) return;
+    window.speechSynthesis.cancel();
+    const text = reply.querySelector('p')?.textContent;
+    if (voiceOn && text && englishVoice) {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-GB';
+      utterance.voice = englishVoice;
+      window.speechSynthesis.speak(utterance);
+    }
+  }
+  voice.addEventListener('click', () => {
+    voiceOn = !voiceOn;
+    voice.setAttribute('aria-pressed', String(voiceOn));
+    voice.textContent = voiceOn ? 'Turn off spoken help' : 'Turn on spoken help';
+    speakReply();
+  });
 
   function show(topic) {
     reply.replaceChildren();
@@ -159,6 +192,7 @@
       code.style.overflowWrap = 'anywhere';
       reply.append(code);
     }
+    speakReply();
   }
 
   for (const topic of topics) {
@@ -186,8 +220,11 @@
   });
 
   trigger.addEventListener('click', () => dialog.showModal());
-  dialog.addEventListener('close', () => trigger.focus());
-  dialog.append(title, close, intro, shortcuts, form, reply);
+  dialog.addEventListener('close', () => {
+    if (voiceAvailable) window.speechSynthesis.cancel();
+    trigger.focus();
+  });
+  dialog.append(title, close, intro, voice, shortcuts, form, reply);
   // AEGIS_MYTH_MOTION
   const spriteURL = 'https://codaio.imgix.net/agent-images/45121/bl-bxBu-5JSeZ/cbe4e0ae4137881a6d7e2de36875e9a1e97eba17a16b943034b95060e13bb15bd3ea2c519b649e6d096f2eab91bd77277a3461a84266ccc4e04dfbcc1e33b71ae6f5da7972945ba572e935f416aa742255943c459581a064f7addacabe62eeb2fa3d153e';
 

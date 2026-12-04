@@ -462,40 +462,38 @@
   // ------------------------------------------------------------ conversation
   const TEMPLATES = {
     synonym: [
-      (a, b) => `${a} and ${b} circle the same idea from slightly different sides.`,
-      (a, b) => `To say ${a} is, in a quieter voice, to say ${b}.`,
-      (a, b) => `${a} leans on ${b} the way an echo leans on a sound.`
+      (a, b) => `I find ${a} and ${b} listed as synonyms. They may be useful ways to explore a similar idea.`,
+      (a, b) => `${a} brings ${b} to mind; my dictionary lists them as synonyms.`
     ],
     antonym: [
-      (a, b) => `${a} only means something because ${b} stands opposite it.`,
-      (a, b) => `Where ${a} ends, ${b} begins to push back.`,
-      (a, b) => `${a} and ${b} hold each other in tension.`
+      (a, b) => `My dictionary puts ${a} and ${b} in contrast. Looking at both might help us see the difference.`,
+      (a, b) => `I find ${b} listed as an opposite of ${a}.`
     ],
     meaning: [
-      (a, b, e) => `${a} and ${b} both lean on ${list((e.shared || []).slice(0, 3))}.`,
-      (a, b, e) => `Beneath ${a} and ${b} runs a shared thread of ${list((e.shared || []).slice(0, 2))}.`
+      (a, b, e) => `I notice ${a} and ${b} share words in their definitions, including ${list((e.shared || []).slice(0, 3))}.`,
+      (a, b, e) => `${a} leads me to ${b}; their definitions share ${list((e.shared || []).slice(0, 2))}.`
     ],
     definition: [
-      (a, b) => `${a} and ${b} are tied together inside their own definitions.`,
-      (a, b) => `One of these words carries a trace of the other: ${a}, ${b}.`
+      (a, b) => `I can connect ${a} and ${b} because one appears in the other's definition or example.`,
+      (a, b) => `There is a link between ${a} and ${b} in my definitions or examples.`
     ],
     association: [
-      (a, b) => `${a} keeps ${b} close.`,
-      (a, b) => `Say ${a} and ${b} is already waiting in the next breath.`
+      (a, b) => `I also think of ${b}, because my dictionary records an association with ${a}.`,
+      (a, b) => `${a} brings me to ${b}; they have a recorded association.`
     ],
     shared: [
-      (a, b) => `${a} reaches toward ${b}, a word I have not claimed yet.`,
-      (a, b) => `Somewhere past my dictionary, ${a} meets ${b}.`
+      (a, b) => `${a} brings me to ${b}, a related word I do not have a definition for yet.`,
+      (a, b) => `I found a reference to ${b} near ${a}, though ${b} is not in my dictionary yet.`
     ],
     inferred: [
-      (a, b, e) => `I suspect ${a} and ${b} are connected through ${list((e.via || []).slice(0, 3))}.`,
-      (a, b, e) => `Nothing links ${a} to ${b} directly, yet ${list((e.via || []).slice(0, 2))} sit between them.`
+      (a, b, e) => `I wonder if ${a} and ${b} are related: they share ${list((e.via || []).slice(0, 3))} as neighbours. That is a possibility, not a confirmed link.`,
+      (a, b, e) => `${a} and ${b} share ${list((e.via || []).slice(0, 2))} as neighbours, so there may be a connection worth exploring.`
     ]
   };
   const QUESTIONS = [
-    (a, b) => `Could ${a} exist without ${b}?`,
-    (a, b) => `What would ${a} become if ${b} disappeared?`,
-    (a, b) => `Is ${b} hiding somewhere inside ${a}?`
+    (a, b) => `What do you think connects ${a} and ${b}?`,
+    (a, b) => `How might ${a} change the way we think about ${b}?`,
+    (a, b) => `Would you like to explore how ${a} relates to ${b}?`
   ];
 
   function sentenceFor(a, b, e, prof, rng) {
@@ -556,6 +554,55 @@
     return out;
   }
 
+  function think(state, net, opts) {
+    opts = opts || {};
+    const rng = makeRng(opts.seed);
+    const words = net.nodes.filter((node) => node.kind === 'word');
+    if (!words.length) return ['My dictionary is empty. Add a word and I can start exploring its connections.'];
+
+    let current = opts.from && state.words[opts.from] ? opts.from : weightedPick(rng, words, (node) => 1 + node.strength).id;
+    const visited = [current];
+    const definition = firstDefinition(state, current);
+    const lines = [definition
+      ? 'I will start with ' + current + '. In my dictionary, it means ' + definition + '.'
+      : 'I will start with ' + current + ', though I do not have a definition for it yet.'];
+    const limit = Math.max(1, Math.min(4, opts.count || 3));
+    while (visited.length <= limit) {
+      const candidates = neighborsOf(net, current).filter(({ id }) => state.words[id] && !visited.includes(id));
+      if (!candidates.length) break;
+      const next = weightedPick(rng, candidates, ({ edge }) => edge.weight * (edge.kind === 'inferred' ? 0.7 : 1));
+      const edge = next.edge;
+      const a = current, b = next.id;
+      if (edge.kind === 'synonym') lines.push('That brings me to ' + b + ': my dictionary lists it as a synonym of ' + a + '.');
+      else if (edge.kind === 'antonym') lines.push('I can also consider ' + b + ', because my dictionary records it as an opposite of ' + a + '.');
+      else if (edge.kind === 'association') lines.push('From there I find ' + b + ': someone recorded an association between it and ' + a + '.');
+      else if (edge.kind === 'definition') lines.push('I notice a connection to ' + b + ' because the definition or example for ' + (edge.note || (a + ' mentions ' + b)) + '.');
+      else if (edge.kind === 'meaning') lines.push('I am drawn to ' + b + ' because its definition and ' + a + '\'s share ' + list((edge.shared || []).slice(0, 3)) + '.');
+      else if (edge.kind === 'inferred') lines.push('I wonder if ' + a + ' and ' + b + ' might be related: they share ' + list((edge.via || []).slice(0, 3)) + ' as neighbours. That is a possibility, not a confirmed meaning.');
+      else lines.push('I can follow a ' + edge.kind + ' link from ' + a + ' to ' + b + '.');
+      current = b;
+      visited.push(current);
+    }
+    if (visited.length === 1) lines.push('I cannot find a connection to another defined word yet. A related word could give me somewhere to go.');
+
+    const suggestions = [];
+    for (const id of visited) {
+      const entry = state.words[id];
+      for (const [items, relation] of [[entry.synonyms, 'synonym'], [entry.antonyms, 'opposite'], [entry.associations, 'association']]) {
+        for (const word of items) {
+          if (!state.words[word] && !suggestions.some((item) => item.word === word)) suggestions.push({ word, id, relation });
+        }
+      }
+    }
+    if (suggestions.length) {
+      const examples = suggestions.slice(0, 3).map(({ word, id, relation }) => word + ' (' + relation + ' of ' + id + ')');
+      lines.push('Words we could explore next: ' + list(examples) + '. They are recorded references, not yet defined in my dictionary.');
+    } else {
+      lines.push('I have no new related words to suggest from these entries yet.');
+    }
+    return lines;
+  }
+
   function reply(state, net, prof, input, opts) {
     opts = opts || {};
     const raw = String(input || '').trim();
@@ -563,7 +610,7 @@
     const n = Object.keys(state.words).length;
     if (!n) return { text: 'My dictionary is empty. Teach me a word with ./w$add <word>.', lines: [] };
     if (/^(hi|hello|hey|hallo|moin)\b/i.test(raw) && toks.length <= 3) {
-      return { text: 'Hello. I hold ' + n + ' word' + (n === 1 ? '' : 's') + ' right now. Ask me about one, or say nothing and I will think aloud.', lines: [] };
+      return { text: 'Hello. I know ' + n + ' word' + (n === 1 ? '' : 's') + ' so far. Ask me about one, or choose Think aloud and we can explore together.', lines: [] };
     }
     let known = uniq(toks.filter((t) => state.words[t]));
     if (!known.length) {
@@ -1023,7 +1070,7 @@
         case 'conversation': {
           const net = buildNetwork(state);
           const prof = personality(state, net);
-          if (!rest) return { ok: true, view: 'conversation', text: speak(state, net, prof, { count: 4 }).join(' ') };
+          if (!rest) return { ok: true, view: 'conversation', text: think(state, net).join(' ') };
           return { ok: true, view: 'conversation', text: reply(state, net, prof, rest).text };
         }
         case 'remove': {
@@ -1044,6 +1091,6 @@
     version: '1.1.0', HELP,
     norm, tokens, stem, cambridgeUrl,
     emptyState, addWord, removeWord, importState, lookup, suggest,
-    buildNetwork, neighborsOf, shortestPath, personality, speak, reply, runCommand
+    buildNetwork, neighborsOf, shortestPath, personality, speak, think, reply, runCommand
   };
 });

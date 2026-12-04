@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="aegis-theme.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to workspace</a>
   <header class="top">
     <div class="brand">
       <h1>AEGIS</h1>
@@ -18,16 +19,16 @@
     <div class="actions">
       <button id="btn-seed" type="button" title="Add a small set of example words">Starter words</button>
       <button id="btn-export" type="button">Export</button>
-      <label class="btn" for="file-import">Import</label>
+      <button id="btn-import" type="button">Import</button>
       <input id="file-import" type="file" accept="application/json,.json" hidden>
       <button id="btn-reset" type="button" class="danger">Reset</button>
     </div>
   </header>
 
-  <main class="layout">
-    <section class="panel graph-panel" aria-label="Semantic network">
+  <main class="layout" id="main-content">
+    <section class="panel graph-panel" aria-labelledby="network-title">
       <div class="panel-head">
-        <h2>Semantic network</h2>
+        <div class="panel-heading"><span class="eyebrow">YOUR WORD MAP</span><h2 id="network-title">Semantic network</h2></div>
         <div class="seg" role="group" aria-label="Which network">
           <button type="button" id="mode-main" aria-pressed="true">Main</button>
           <button type="button" id="mode-mistakes" aria-pressed="false" title="Words without a definition">Mistakes</button>
@@ -36,51 +37,67 @@
         <label class="toggle"><input id="toggle-inferred" type="checkbox" checked> inferred links</label>
       </div>
       <div class="canvas-wrap" id="canvas-wrap">
-        <canvas id="net" aria-label="Interactive semantic network"></canvas>
+        <canvas id="net" aria-label="Interactive semantic network" aria-describedby="graph-help">Your word network is shown visually. Use the Dictionary tab to browse and inspect words.</canvas>
         <div id="tooltip" class="tooltip" hidden></div>
         <div id="empty" class="empty" hidden>No words yet. Type <code>./w$add meaning</code> in the console, or press “Starter words”.</div>
       </div>
       <div id="legend" class="legend"></div>
-      <div id="node-info" class="node-info muted">Click a word to inspect it. Drag to rearrange, scroll to zoom, double-click to reset the view.</div>
+      <div id="node-info" class="node-info muted" aria-live="polite">Click a word to inspect it. Drag to rearrange, scroll to zoom, double-click to reset the view.</div>
+      <p id="graph-help" class="graph-help">Prefer a list? Open Dictionary to browse and inspect words using your keyboard.</p>
     </section>
 
     <section class="panel side" aria-label="Controls">
-      <nav class="tabs" role="tablist">
-        <button type="button" role="tab" data-tab="console" aria-selected="true">Console</button>
-        <button type="button" role="tab" data-tab="dictionary" aria-selected="false">Dictionary</button>
-        <button type="button" role="tab" data-tab="conversation" aria-selected="false">Conversation</button>
-        <button type="button" role="tab" data-tab="profile" aria-selected="false">Profile</button>
+      <div class="side-heading"><span class="eyebrow">EXPLORE YOUR WORDS</span><h2>Workspace</h2><p>Browse, discover, and make connections.</p></div>
+      <nav class="tabs" role="tablist" aria-label="Workspace views">
+        <button type="button" role="tab" id="view-dictionary" data-tab="dictionary" aria-controls="tab-dictionary" aria-selected="true" tabindex="0">Dictionary</button>
+        <button type="button" role="tab" id="view-conversation" data-tab="conversation" aria-controls="tab-conversation" aria-selected="false" tabindex="-1">Conversation</button>
+        <button type="button" role="tab" id="view-profile" data-tab="profile" aria-controls="tab-profile" aria-selected="false" tabindex="-1">Profile</button>
+        <button type="button" role="tab" id="view-console" data-tab="console" aria-controls="tab-console" aria-selected="false" tabindex="-1">Console</button>
       </nav>
 
-      <div class="tabpane" id="tab-console">
-        <div id="console-out" class="console-out" aria-live="polite"></div>
+      <div class="tabpane" id="tab-console" role="tabpanel" aria-labelledby="view-console" hidden>
+        <div class="view-intro"><h3>Console</h3><p>Run commands to explore and manage your network.</p></div>
+        <div class="command-shortcuts" aria-label="Example commands">
+          <button type="button" data-command="help">Command help</button>
+          <button type="button" data-command="./w$dictionary">List words</button>
+          <button type="button" data-command="./w/net">Network summary</button>
+        </div>
+        <div id="console-out" class="console-out" aria-live="polite" aria-label="Console output"></div>
         <div class="prompt-row">
-          <span class="prompt">&gt;</span>
-          <input id="console-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="./w$add word   ·   ./w$dictionary   ·   ./w/net   ·   ./w/conversation   ·   help">
+          <span class="prompt" aria-hidden="true">&gt;</span>
+          <input id="console-in" type="text" aria-label="Console command" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type a command, or enter help">
+          <button id="console-run" type="button">Run</button>
         </div>
       </div>
 
-      <div class="tabpane" id="tab-dictionary" hidden>
+      <div class="tabpane" id="tab-dictionary" role="tabpanel" aria-labelledby="view-dictionary">
+        <div class="dictionary-intro"><h3>Your dictionary</h3><p>Find a word, then show it on the map.</p></div>
+        <label class="field-label" for="dict-search">Search your words</label>
+        <input id="dict-search" type="search" placeholder="Search words and definitions" autocomplete="off">
+        <p id="dict-count" class="view-meta" aria-live="polite"></p>
         <div class="prompt-row">
           <input id="quick-word" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Add a word…">
           <button id="quick-add" type="button">Add</button>
         </div>
         <ul id="dict-list" class="dict-list"></ul>
-        <h3 class="sub-h">Mistake dictionary <span id="mistake-count" class="muted"></span></h3>
+        <h3 class="sub-h">Needs a definition <span id="mistake-count" class="muted"></span></h3>
         <p class="muted small">Words without a definition. Give one a meaning with <code>./w$add word -d "…"</code> and it moves to the main dictionary.</p>
         <ul id="mistake-list" class="dict-list"></ul>
       </div>
 
-      <div class="tabpane" id="tab-conversation" hidden>
-        <div id="chat-log" class="chat-log" aria-live="polite"></div>
+      <div class="tabpane" id="tab-conversation" role="tabpanel" aria-labelledby="view-conversation" hidden>
+        <div class="view-intro"><h3>Explore a conversation</h3><p>AEGIS follows your word network to form thoughts and explain its connections. Suggestions are not added automatically.</p><p>Responses are generated from your word network, not by a human or an AI language model.</p></div>
+        <div class="conversation-actions"><button id="chat-clear" type="button">Clear conversation</button><button id="chat-voice" type="button" aria-pressed="false" disabled>Turn on English voice</button></div>
+        <p id="chat-voice-status" class="view-meta" role="status">Checking for an English (UK) voice on this device…</p>
+        <div id="chat-log" class="chat-log" aria-live="polite" aria-label="Conversation"><p class="chat-empty">Start with a word from your dictionary, or choose Think aloud.</p></div>
         <div class="prompt-row">
-          <input id="chat-in" type="text" autocomplete="off" spellcheck="false" placeholder="Say something…">
+          <input id="chat-in" type="text" aria-label="Message to AEGIS" autocomplete="off" spellcheck="false" placeholder="Say something…">
           <button id="chat-send" type="button">Send</button>
           <button id="chat-think" type="button" title="Let AEGIS speak on its own">Think aloud</button>
         </div>
       </div>
 
-      <div class="tabpane" id="tab-profile" hidden>
+      <div class="tabpane" id="tab-profile" role="tabpanel" aria-labelledby="view-profile" hidden>
         <div id="profile-body"></div>
       </div>
     </section>
@@ -91,9 +108,11 @@
   </footer>
 
   <script src="engine.js"></script>
+  <script src="voice.js"></script>
   <script src="app.js"></script>
   <script src="myth.js"></script>
   <script src="myth-trail.js"></script>
+  <script src="myth-guide.js"></script>
   <script src="workspace.js" data-transcripts="on"></script>
 </body>
 </html>

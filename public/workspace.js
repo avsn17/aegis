@@ -43,23 +43,30 @@
   const workspace = make('section');
   workspace.id = 'aegis-workspace';
   workspace.setAttribute('aria-labelledby', 'workspace-title');
-  const title = make('h2', 'Build a map of how words connect');
+  const intro = make('div');
+  intro.className = 'workspace-intro';
+  const eyebrow = make('span', 'A SPACE TO EXPLORE LANGUAGE');
+  eyebrow.className = 'eyebrow';
+  const title = make('h2', 'See where words take you.');
   title.id = 'workspace-title';
+  const description = make('p', 'Add a word and explore the ideas, meanings, and connections around it.');
+  intro.append(eyebrow, title, description);
   const entry = make('form');
   entry.className = 'workspace-actions workspace-entry';
   const oldEntry = word.parentElement;
   word.setAttribute('aria-label', 'Word to add');
-  word.placeholder = 'Add a word…';
+  word.placeholder = 'Start with a word, like curiosity';
+  add.textContent = 'Add word';
   seed.textContent = 'Try starter words';
   add.type = seed.type = 'button';
   entry.append(word, add, seed);
   entry.addEventListener('submit', event => {
     event.preventDefault();
-    add.click();
+    if (!event.isComposing && event.keyCode !== 229) add.click();
   });
   // The existing app already handles Enter on the word field.
   word.addEventListener('keydown', event => {
-    if (event.key === 'Enter' && !event.isComposing) event.preventDefault();
+    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) event.preventDefault();
   });
   if (oldEntry && !oldEntry.children.length) oldEntry.remove();
 
@@ -76,6 +83,8 @@
     myth.style.position = 'static';
     actions.append(myth);
   }
+  const guide = get('myth-guide-launch');
+  if (guide) actions.append(guide);
 
   function mythShortcut(label, pattern) {
     const target = mythDialog && findButton(pattern, mythDialog);
@@ -143,8 +152,8 @@
   }
 
   const data = row();
-  const importLabel = document.querySelector('label[for="file-import"]');
-  if (importLabel) data.append(importLabel);
+  const importButton = get('btn-import');
+  if (importButton) data.append(importButton);
   for (const id of ['btn-export', 'btn-reset']) {
     const control = get(id);
     if (!control) continue;
@@ -176,7 +185,7 @@
   const captionForm = more.querySelector('form');
   const captionNote = captionForm?.previousElementSibling;
 
-  group('Explore', dictionary, conversation, profile);
+  group('Explore', button('Dictionary', () => openTab('dictionary')), button('Conversation', () => openTab('conversation')), profile);
   if (games.children.length) group('Play', ...Array.from(games.children));
   if (captionForm) group('Bring in words', captionNote, captionForm);
   if (review) group('Myth’s examples', review);
@@ -192,6 +201,6 @@
   const oldStart = get('aegis-start-here');
   if (oldStart) oldStart.hidden = true;
 
-  workspace.append(title, entry, actions);
+  workspace.append(intro, entry, actions);
   layout.before(workspace);
 })();

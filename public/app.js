@@ -91,15 +91,24 @@
     return res;
   }
 
+  async function runConsoleInput() {
+    const input = $('console-in');
+    const line = input.value.trim();
+    if (!line) return;
+    history.push(line);
+    hIndex = history.length;
+    input.value = '';
+    await exec(line);
+  }
+  $('console-run').addEventListener('click', runConsoleInput);
+  document.querySelectorAll('[data-command]').forEach(button => button.addEventListener('click', () => {
+    $('console-in').value = button.dataset.command;
+    runConsoleInput();
+  }));
   $('console-in').addEventListener('keydown', async (ev) => {
     const input = ev.target;
-    if (ev.key === 'Enter') {
-      const line = input.value.trim();
-      if (!line) return;
-      history.push(line);
-      hIndex = history.length;
-      input.value = '';
-      await exec(line);
+    if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) {
+      await runConsoleInput();
     } else if (ev.key === 'ArrowUp') {
       if (hIndex > 0) { hIndex--; input.value = history[hIndex]; ev.preventDefault(); }
     } else if (ev.key === 'ArrowDown') {
@@ -112,18 +121,42 @@
   // ------------------------------------------------------------------- tabs
   const tabButtons = Array.prototype.slice.call(document.querySelectorAll('.tabs button'));
   function showTab(name) {
-    tabButtons.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+    tabButtons.forEach((b) => {
+      const selected = b.dataset.tab === name;
+      b.setAttribute('aria-selected', String(selected));
+      b.tabIndex = selected ? 0 : -1;
+    });
     ['console', 'dictionary', 'conversation', 'profile'].forEach((t) => { $('tab-' + t).hidden = t !== name; });
   }
-  tabButtons.forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  tabButtons.forEach((b, index) => {
+    b.addEventListener('click', () => showTab(b.dataset.tab));
+    b.addEventListener('keydown', (event) => {
+      let next;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabButtons.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + tabButtons.length) % tabButtons.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabButtons.length - 1;
+      else return;
+      event.preventDefault();
+      showTab(tabButtons[next].dataset.tab);
+      tabButtons[next].focus();
+    });
+  });
+  $('btn-import').addEventListener('click', () => $('file-import').click());
 
   // ------------------------------------------------------------- dictionary
   function renderDictionary() {
-    fillList($('dict-list'), state.words, 'main', 'The dictionary is empty.');
+    const query = $('dict-search').value.trim().toLowerCase();
+    const words = Object.fromEntries(Object.entries(state.words).filter(([id, entry]) =>
+      !query || id.toLowerCase().includes(query) || entry.definitions.some(definition => definition.text.toLowerCase().includes(query))));
+    const total = Object.keys(state.words).length;
+    $('dict-count').textContent = query ? Object.keys(words).length + ' of ' + total + ' words' : total + (total === 1 ? ' word' : ' words');
+    fillList($('dict-list'), words, 'main', query ? 'No words match your search.' : 'The dictionary is empty.');
     const mk = state.mistakes || {};
     $('mistake-count').textContent = '(' + Object.keys(mk).length + ')';
-    fillList($('mistake-list'), mk, 'mistakes', 'No mistakes. Words without a definition end up here.');
+    fillList($('mistake-list'), mk, 'mistakes', 'No words need a definition.');
   }
+  $('dict-search').addEventListener('input', renderDictionary);
   function fillList(ul, words, mode, emptyText) {
     ul.textContent = '';
     const ids = Object.keys(words).sort();
@@ -150,7 +183,15 @@
       const sel = document.createElement('button');
       sel.type = 'button';
       sel.textContent = 'Show';
-      sel.addEventListener('click', () => { setMode(mode, true); refresh(); graph.select(id); $('canvas-wrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+      sel.setAttribute('aria-label', 'Show ' + id + ' in the network');
+      sel.addEventListener('click', () => {
+        setMode(mode, true);
+        refresh();
+        graph.select(id);
+        const replacement = Array.from(ul.querySelectorAll('button')).find((button) => button.getAttribute('aria-label') === 'Show ' + id + ' in the network');
+        if (replacement) replacement.focus({ preventScroll: true });
+        $('canvas-wrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
       const del = document.createElement('button');
       del.type = 'button';
       del.textContent = '×';
@@ -172,17 +213,63 @@
     await exec('./w$add ' + word);
   }
   $('quick-add').addEventListener('click', quickAdd);
-  $('quick-word').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') quickAdd(); });
+  $('quick-word').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) quickAdd(); });
 
   // ----------------------------------------------------------- conversation
   const chat = $('chat-log');
+  const voiceButton = $('chat-voice');
+  const voiceStatus = $('chat-voice-status');
+  const speechAvailable = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  let voiceOn = false;
+  let englishVoice = null;
+  function updateVoices() {
+    const voices = speechAvailable ? window.speechSynthesis.getVoices() : [];
+    englishVoice = window.selectBritishMaleVoice(voices);
+    voiceButton.disabled = !englishVoice;
+    if (!englishVoice) {
+      voiceOn = false;
+      voiceButton.setAttribute('aria-pressed', 'false');
+      voiceButton.textContent = 'Turn on English voice';
+      voiceStatus.textContent = 'An British male voice is not available on this device. Text responses are still available.';
+    } else {
+      voiceStatus.textContent = voiceOn ? 'British male voice is on.' : 'British male voice is available. Turn it on to hear AEGIS.';
+    }
+  }
+  updateVoices();
+  if (speechAvailable) window.speechSynthesis.addEventListener('voiceschanged', updateVoices);
+  voiceButton.addEventListener('click', () => {
+    voiceOn = !voiceOn;
+    if (!voiceOn) window.speechSynthesis.cancel();
+    voiceButton.setAttribute('aria-pressed', String(voiceOn));
+    voiceButton.textContent = voiceOn ? 'Turn off English voice' : 'Turn on English voice';
+    voiceStatus.textContent = voiceOn ? 'British male voice is on.' : 'British male voice is available. Turn it on to hear AEGIS.';
+  });
   function say(text, who) {
+    chat.querySelector('.chat-empty')?.remove();
     const div = document.createElement('div');
     div.className = 'msg ' + who;
     div.textContent = text;
+    div.setAttribute('aria-label', who === 'you' ? 'You said' : 'AEGIS replied');
     chat.appendChild(div);
     chat.scrollTop = chat.scrollHeight;
+    if (who === 'aegis' && voiceOn && englishVoice) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-GB';
+      utterance.voice = englishVoice;
+      utterance.rate = 0.94;
+      window.speechSynthesis.speak(utterance);
+    }
   }
+  $('chat-clear').addEventListener('click', () => {
+    if (speechAvailable) window.speechSynthesis.cancel();
+    chat.replaceChildren();
+    const empty = document.createElement('p');
+    empty.className = 'chat-empty';
+    empty.textContent = 'Conversation cleared. Start with a word from your dictionary, or choose Think aloud.';
+    chat.appendChild(empty);
+    $('chat-in').focus();
+  });
   function send() {
     const input = $('chat-in');
     const text = input.value.trim();
@@ -192,8 +279,8 @@
     say(E.reply(state, net, prof, text).text, 'aegis');
   }
   $('chat-send').addEventListener('click', send);
-  $('chat-in').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') send(); });
-  $('chat-think').addEventListener('click', () => say(E.speak(state, net, prof, { count: 4 }).join(' '), 'aegis'));
+  $('chat-in').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) send(); });
+  $('chat-think').addEventListener('click', () => say(E.think(state, net).join(' '), 'aegis'));
 
   // ---------------------------------------------------------------- profile
   function renderProfile() {
@@ -202,6 +289,10 @@
     const h = document.createElement('h3');
     h.textContent = prof.name;
     body.appendChild(h);
+    const intro = document.createElement('p');
+    intro.className = 'profile-explainer';
+    intro.textContent = 'A descriptive snapshot of your dictionary and its connections—not a personality assessment.';
+    body.appendChild(intro);
     const chips = document.createElement('div');
     chips.className = 'chips';
     prof.traits.forEach((t) => {
@@ -229,6 +320,10 @@
       dl.appendChild(dt); dl.appendChild(dd);
     });
     body.appendChild(dl);
+    const note = document.createElement('p');
+    note.className = 'profile-explainer';
+    note.textContent = 'Density describes how connected the network is; contrast reflects recorded antonyms relative to synonyms. Question rate controls how often generated responses pose questions.';
+    body.appendChild(note);
   }
 
   // ------------------------------------------------------------- node info
@@ -543,6 +638,9 @@
   const graph = new Graph($('net'));
 
   // AEGIS_MYTH_TRAIL_BRIDGE
+  window.addEventListener('aegis:trail-words', event => {
+    event.detail.words = Object.keys(state?.words || {}).sort();
+  });
   window.addEventListener('aegis:myth-trail-start', event => {
     const detail = event.detail;
     if (!detail || typeof detail.word !== 'string') return;
@@ -583,7 +681,7 @@
       const queue = [[word, 0]];
       for (let i = 0; i < queue.length && nearby.size < 120; i++) {
         const [from, depth] = queue[i];
-        if (depth >= 3) continue;
+        if (depth >= Math.min(6, Math.max(1, Number(detail.maxSteps) || 3))) continue;
         for (const to of neighbors.get(from) || []) {
           if (nearby.has(to)) continue;
           nearby.add(to);
@@ -913,9 +1011,15 @@
 
     const title = make('h2', 'Solve a missing link');
     title.id = 'missing-link-title';
+    dialog.className = 'puzzle-dialog';
+    const intro = make('p', 'Investigate a suggested connection. Shared neighbors are clues, not proof of a direct relationship.');
     const problem = make('p');
+    problem.className = 'puzzle-question';
     problem.setAttribute('aria-live', 'polite');
+    const feedback = make('p');
+    feedback.setAttribute('role', 'status');
     const clues = make('div');
+    clues.className = 'puzzle-clues';
     const decisions = make('div');
     decisions.style.cssText = 'display:flex;flex-wrap:wrap;gap:.5rem;margin-block:1rem';
 
@@ -999,22 +1103,30 @@
         saveState();
         refresh();
         print('Added association: ' + a + ' ↔ ' + b);
-        dialog.close();
+        feedback.textContent = 'Added an association between ' + a + ' and ' + b + '. Here is the next suggestion.';
+        showNext();
       }),
-      button('Reject suggestion', () => {
+      button('Set aside suggestion', () => {
         if (!current) return;
         rejected.add(keyOf(current));
+        feedback.textContent = 'Suggestion set aside for this session. No dictionary changes were made.';
         showNext();
       }),
       button('Leave unresolved', () => dialog.close())
     );
 
+    const review = button('Review set-aside suggestions', () => {
+      rejected.clear();
+      feedback.textContent = 'Set-aside suggestions are available again.';
+      showNext();
+    });
     const launch = button('Solve a missing link', () => {
+      feedback.textContent = '';
       showNext();
       if (!dialog.open) dialog.showModal();
     });
 
-    dialog.append(title, problem, clues, decisions, button('Close', () => dialog.close()));
+    dialog.append(title, intro, problem, feedback, clues, decisions, review, button('Close', () => dialog.close()));
     dialog.addEventListener('close', () => launch.focus());
     document.body.append(dialog);
     $('toggle-inferred').closest('label').after(launch);

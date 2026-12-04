@@ -4,6 +4,18 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const E = require('../public/engine.js');
+const selectBritishMaleVoice = require('../public/voice.js');
+
+const voices = [
+  { name: 'Google UK English Female', lang: 'en-GB' },
+  { name: 'Google UK English Male', lang: 'en-GB' },
+  { name: 'Microsoft Ryan Online (Natural)', lang: 'en-GB' },
+  { name: 'Microsoft Guy Online (Natural)', lang: 'en-US' }
+];
+assert.strictEqual(selectBritishMaleVoice(voices), voices[2], 'prefers a natural British male voice');
+assert.strictEqual(selectBritishMaleVoice(voices.slice(0, 2)), voices[1], 'selects a British male voice');
+assert.strictEqual(selectBritishMaleVoice([voices[0], voices[3]]), null, 'does not fall back to a female or non-British voice');
+assert.strictEqual(selectBritishMaleVoice([{ name: 'English', lang: 'en-GB' }]), null, 'does not guess an unlabeled voice is male');
 
 (async () => {
   const seed = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'seed.json'), 'utf8'));
@@ -26,6 +38,17 @@ const E = require('../public/engine.js');
   const b = E.speak(state, net, prof, { count: 4, seed: 7 });
   assert.deepStrictEqual(a, b, 'seeded generation is deterministic');
   assert.strictEqual(a.length, 4);
+
+  const thought = E.think(state, net, { from: 'pattern', seed: 7 });
+  assert.deepStrictEqual(thought, E.think(state, net, { from: 'pattern', seed: 7 }), 'thoughts are deterministic when seeded');
+  assert.ok(thought[0].includes('pattern') && thought[0].includes('means'), 'thought starts from a defined word');
+  assert.ok(thought.some((line) => /because|lists it as|association|share/.test(line)), 'thought explains a graph connection');
+  assert.ok(thought.some((line) => /Words we could explore next/.test(line)), 'thought suggests related words');
+  assert.ok(!state.words.design, 'suggestions do not alter the dictionary');
+  const lonely = E.emptyState();
+  E.addWord(lonely, 'quiet', { definitions: ['making little noise'] });
+  assert.ok(E.think(lonely, E.buildNetwork(lonely), { seed: 1 }).some((line) => /cannot find a connection/.test(line)), 'isolated words are handled honestly');
+  assert.ok(/empty/.test(E.think(E.emptyState(), E.buildNetwork(E.emptyState()))[0]), 'empty dictionaries are handled');
 
   const r = E.reply(state, net, prof, 'what is pattern and chaos? also blorf');
   assert.ok(/Pattern/.test(r.text) && /blorf/.test(r.text), 'reply mentions known and unknown words');

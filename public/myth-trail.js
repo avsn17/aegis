@@ -14,27 +14,40 @@
 
   const dialog = make('dialog');
   dialog.setAttribute('aria-labelledby', 'myth-trail-title');
-  dialog.style.cssText =
-    'box-sizing:border-box;width:min(56rem,calc(100% - 1rem));max-height:92vh;padding:1rem';
+  dialog.className = 'trail-dialog';
 
   const title = make('h2', 'Myth’s Word Trail');
   title.id = 'myth-trail-title';
   const instructions = make('p',
-    'Give Myth a starting word. He’ll follow up to three connections without revisiting a word.');
+    'Choose a starting word from your dictionary and follow Myth through its connections. Myth never revisits a word or treats suggested links as facts. Select a stop to reread the evidence.');
   const form = make('form');
+  form.className = 'trail-form';
   const label = make('label', 'Starting word ');
   const input = make('input');
   input.required = true;
   input.maxLength = 80;
-  input.placeholder = 'e.g. piano';
-  label.append(input);
+  input.placeholder = 'e.g. meaning';
+  input.setAttribute('list', 'trail-words');
+  const suggestions = make('datalist');
+  suggestions.id = 'trail-words';
+  label.append(input, suggestions);
+  const lengthLabel = make('label', 'Connections ');
+  const length = make('select');
+  for (const count of [1, 2, 3, 4, 5, 6]) {
+    const option = make('option', String(count));
+    option.value = String(count);
+    option.selected = count === 3;
+    length.append(option);
+  }
+  lengthLabel.append(length);
   const start = make('button', 'Start trail');
   start.type = 'submit';
-  form.append(label, start);
+  form.append(label, lengthLabel, start);
 
   const hud = make('div');
   hud.style.cssText = 'display:flex;align-items:center;gap:.65rem;margin-block:.6rem';
-  const portrait = make('span', '🤖');
+  const portrait = make('span', 'Myth');
+  portrait.className = 'trail-portrait';
   portrait.setAttribute('aria-hidden', 'true');
   const progress = make('p');
   progress.style.margin = '0';
@@ -45,7 +58,7 @@
   const viewport = make('div');
   viewport.style.cssText = 'position:relative;overflow:hidden';
   const host = make('div');
-  const sprite = make('span', '🤖');
+  const sprite = make('span', 'Myth');
   sprite.setAttribute('aria-hidden', 'true');
   sprite.style.cssText =
     'position:absolute;top:0;left:0;pointer-events:none;z-index:2;font-size:26px';
@@ -57,13 +70,16 @@
   const trail = make('div');
   trail.style.cssText = 'display:flex;flex-wrap:wrap;gap:.4rem;margin-block:.6rem';
   trail.setAttribute('aria-label', 'Trail stops');
+  const history = make('ol');
+  history.className = 'trail-history';
+  history.setAttribute('aria-label', 'Connection evidence');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   // AEGIS_MYTH_SLOW_PACING — milliseconds per phase.
   const READ_MS = 1500;
   const TRAVEL_MS = 2000;
   const ARRIVAL_MS = 2500;
 
-  let graph, library, map, word, route = [], steps = [];
+  let graph, library, map, word, route = [], steps = [], maxSteps = 3;
   let move = null, lastFrame = 0, raf = 0, request = 0;
   let paused = false, firstPerson = false, stopped = false, busy = false;
   let previewTimer, blockedFirst = new Set();
@@ -121,12 +137,17 @@
 
   function refreshTrail() {
     progress.textContent = route.length
-      ? (route.length - 1) + ' of 3 connections · Myth is at ' + route.at(-1)
-      : 'Choose a starting word.';
-    trail.replaceChildren(...route.map((name, index) => button(name, () => {
-      if (move && !paused) togglePause();
-      spoken(index ? steps[index - 1].reason : name + ' is the starting word.');
-    })));
+      ? (route.length - 1) + ' of ' + maxSteps + ' connections · Myth is at ' + route.at(-1)
+      : 'Your journey starts here.';
+    trail.replaceChildren(...route.map((name, index) => {
+      const stopButton = button(name, () => {
+        if (move && !paused) togglePause();
+        spoken(index ? steps[index - 1].reason : name + ' is the starting word.');
+      });
+      stopButton.setAttribute('aria-label', (index ? 'Read connection to ' : 'Starting word: ') + name);
+      return stopButton;
+    }));
+    history.replaceChildren(...steps.map(step => make('li', step.reason)));
   }
 
   function updateGraph() {
@@ -141,7 +162,7 @@
   }
 
   function beginHop() {
-    if (stopped || route.length >= 4) return;
+    if (stopped || route.length > maxSteps) return;
     const from = route.at(-1);
     const options = map.edges.flatMap(edge => {
       const to = edge.source === from ? edge.target : edge.target === from ? edge.source : null;
@@ -164,13 +185,35 @@
     updateGraph();
   }
 
+  function finishHop() {
+    steps.push(move);
+    route.push(move.to);
+    move = null;
+    refreshTrail();
+    updateGraph();
+    if (route.length === maxSteps + 1) {
+      stopped = true;
+      pause.disabled = true;
+      stop.disabled = true;
+      const stored = steps.filter(step => rank(step.edge) === 0).length;
+      spoken('Trail complete: ' + route.join(' → ') + '. I followed ' +
+        stored + ' stored and ' + (steps.length - stored) +
+        ' text-based links. Pick a stop to reread its evidence.');
+    } else {
+      beginHop();
+    }
+  }
+
   function tick(now) {
-    if (!dialog.open || !graph) return;
+    if (!dialog.open) return;
     const delta = lastFrame ? Math.min(50, now - lastFrame) : 0;
     lastFrame = now;
 
     let location = nodeAt(route.at(-1));
-    if (move) {
+    if (move && !graph) {
+      if (!paused) move.elapsed += delta;
+      if (move.elapsed >= READ_MS + ARRIVAL_MS) finishHop();
+    } else if (move) {
       const a = nodeAt(move.from), b = nodeAt(move.to);
       if (coords(a) && coords(b)) {
         if (!paused) move.elapsed += delta;
@@ -198,28 +241,11 @@
             z: p.z - 12 * (b.z - a.z) / length
           }, { x: b.x, y: b.y, z: b.z }, 0);
         }
-        if (move.elapsed >= arrivalAt + ARRIVAL_MS) {
-          steps.push(move);
-          route.push(move.to);
-          move = null;
-          refreshTrail();
-          updateGraph();
-          if (route.length === 4) {
-            stopped = true;
-            pause.disabled = true;
-            stop.disabled = true;
-            const stored = steps.filter(step => rank(step.edge) === 0).length;
-            spoken('Trail complete: ' + route.join(' → ') + '. I followed ' +
-              stored + ' stored and ' + (steps.length - stored) +
-              ' text-based links. Pick a stop to reread its evidence.');
-          } else {
-            beginHop();
-          }
-        }
+        if (move.elapsed >= arrivalAt + ARRIVAL_MS) finishHop();
       }
     }
 
-    sprite.hidden = firstPerson || !coords(location);
+    sprite.hidden = !graph || firstPerson || !coords(location);
     if (!sprite.hidden) {
       const p = graph.graph2ScreenCoords(location.x, location.y, location.z);
       const hop = move && !paused && !motion.matches
@@ -297,8 +323,12 @@
     resetTrail();
   });
 
-  controls.append(pause, stop, view, alternate);
-  for (const control of [pause, stop, view, alternate]) control.disabled = true;
+  const restart = button('Restart trail', () => {
+    blockedFirst = new Set();
+    resetTrail();
+  });
+  controls.append(pause, stop, restart, view, alternate);
+  for (const control of [pause, stop, restart, view, alternate]) control.disabled = true;
   view.setAttribute('aria-pressed', 'false');
 
   form.addEventListener('submit', async event => {
@@ -311,43 +341,59 @@
     busy = start.disabled = true;
     move = null;
     stopped = true;
-    for (const control of [pause, stop, view, alternate]) control.disabled = true;
+    route = [];
+    steps = [];
+    sprite.hidden = true;
+    graph?.graphData({ nodes: [], links: [] });
+    refreshTrail();
+    for (const control of [pause, stop, restart, view, alternate]) control.disabled = true;
     spoken('Looking up ' + query + '…');
 
     try {
-      const detail = { word: query };
+      const detail = { word: query, maxSteps: Number(length.value) };
       window.dispatchEvent(new CustomEvent('aegis:myth-trail-start', { detail }));
       if (!detail.ready) throw new Error('The trail could not connect to your dictionary.');
       const data = await detail.ready;
       if (token !== request) return;
       if (data.error) throw new Error(data.error);
-      await loadGraph();
+      let visualAvailable = true;
+      try { await loadGraph(); } catch { visualAvailable = false; }
       if (token !== request) return;
 
       map = data;
       word = data.word;
+      maxSteps = Number(length.value);
       blockedFirst = new Set();
       firstPerson = false;
       view.textContent = 'Through Myth’s eyes';
       view.setAttribute('aria-pressed', 'false');
-      if (!graph) {
-        graph = window.ForceGraph3D()(host)
-          .backgroundColor('#18251c')
-          .nodeLabel(n => n.id)
-          .enableNodeDrag(false);
+      if (visualAvailable && !graph) {
+        host.replaceChildren();
+        try {
+          graph = window.ForceGraph3D()(host)
+            .backgroundColor('#18251c')
+            .nodeLabel(n => n.id)
+            .enableNodeDrag(false);
+        } catch { visualAvailable = false; }
       }
-      graph.enableNavigationControls(true).resumeAnimation().graphData({
-        nodes: map.nodes.map(id => ({ id })),
-        links: map.edges.map(edge => ({ ...edge }))
-      });
-      resize();
+      if (visualAvailable && graph) {
+        graph.enableNavigationControls(true).resumeAnimation().graphData({
+          nodes: map.nodes.map(id => ({ id })),
+          links: map.edges.map(edge => ({ ...edge }))
+        });
+        resize();
+      } else {
+        graph = null;
+        host.replaceChildren(make('p', '3D view is unavailable in this browser. Follow the trail and its evidence in text below.'));
+      }
       resetTrail();
-      view.disabled = alternate.disabled = false;
+      view.disabled = !graph;
+      alternate.disabled = restart.disabled = false;
       lastFrame = 0;
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(tick);
       previewTimer = setTimeout(() => {
-        if (token === request && dialog.open && !firstPerson) graph.zoomToFit(0, 40);
+        if (token === request && dialog.open && !firstPerson && graph) graph.zoomToFit(0, 40);
       }, 450);
     } catch (error) {
       if (token === request) spoken(error.message);
@@ -364,20 +410,28 @@
     move = null;
     stopped = true;
     graph?.pauseAnimation();
-    for (const control of [pause, stop, view, alternate]) control.disabled = true;
+    for (const control of [pause, stop, restart, view, alternate]) control.disabled = true;
     launch.focus();
   });
   window.addEventListener('resize', resize);
 
   const launch = button('Myth’s Word Trail', () => {
+    const detail = {};
+    window.dispatchEvent(new CustomEvent('aegis:trail-words', { detail }));
+    suggestions.replaceChildren(...(detail.words || []).map(name => {
+      const option = make('option');
+      option.value = name;
+      return option;
+    }));
     if (!dialog.open) dialog.showModal();
     graph?.resumeAnimation();
     resize();
     input.focus();
   });
 
+  const evidenceTitle = make('h3', 'Why these words connect');
   dialog.append(title, instructions, form, hud, status, controls, trail, viewport,
-    button('Close trail', () => dialog.close()));
+    evidenceTitle, history, button('Close trail', () => dialog.close()));
   document.body.append(dialog);
   const toolbar = document.getElementById('toggle-inferred')?.closest('label');
   if (toolbar) toolbar.after(launch);
