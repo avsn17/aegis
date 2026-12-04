@@ -27,6 +27,17 @@ const E = require('../public/engine.js');
   assert.deepStrictEqual(a, b, 'seeded generation is deterministic');
   assert.strictEqual(a.length, 4);
 
+  const thought = E.think(state, net, { from: 'pattern', seed: 7 });
+  assert.deepStrictEqual(thought, E.think(state, net, { from: 'pattern', seed: 7 }), 'thoughts are deterministic when seeded');
+  assert.ok(thought[0].includes('pattern') && thought[0].includes('means'), 'thought starts from a defined word');
+  assert.ok(thought.some((line) => /because|lists it as|association|share/.test(line)), 'thought explains a graph connection');
+  assert.ok(thought.some((line) => /Words we could explore next/.test(line)), 'thought suggests related words');
+  assert.ok(!state.words.design, 'suggestions do not alter the dictionary');
+  const lonely = E.emptyState();
+  E.addWord(lonely, 'quiet', { definitions: ['making little noise'] });
+  assert.ok(E.think(lonely, E.buildNetwork(lonely), { seed: 1 }).some((line) => /cannot find a connection/.test(line)), 'isolated words are handled honestly');
+  assert.ok(/empty/.test(E.think(E.emptyState(), E.buildNetwork(E.emptyState()))[0]), 'empty dictionaries are handled');
+
   const r = E.reply(state, net, prof, 'what is pattern and chaos? also blorf');
   assert.ok(/Pattern/.test(r.text) && /blorf/.test(r.text), 'reply mentions known and unknown words');
   assert.ok(E.shortestPath(net, 'meaning', 'memory'), 'a path exists between meaning and memory');

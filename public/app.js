@@ -217,6 +217,33 @@
 
   // ----------------------------------------------------------- conversation
   const chat = $('chat-log');
+  const voiceButton = $('chat-voice');
+  const voiceStatus = $('chat-voice-status');
+  const speechAvailable = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  let voiceOn = false;
+  let englishVoice = null;
+  function updateVoices() {
+    const voices = speechAvailable ? window.speechSynthesis.getVoices().filter((voice) => /^en-GB(?:-|$)/i.test(voice.lang)) : [];
+    englishVoice = voices.find((voice) => /natural|neural|enhanced/i.test(voice.name)) || voices[0] || null;
+    voiceButton.disabled = !englishVoice;
+    if (!englishVoice) {
+      voiceOn = false;
+      voiceButton.setAttribute('aria-pressed', 'false');
+      voiceButton.textContent = 'Turn on English voice';
+      voiceStatus.textContent = 'An English (UK) voice is not available on this device. Text responses are still available.';
+    } else {
+      voiceStatus.textContent = voiceOn ? 'English (UK) voice is on.' : 'English (UK) voice is available. Turn it on to hear AEGIS.';
+    }
+  }
+  updateVoices();
+  if (speechAvailable) window.speechSynthesis.addEventListener('voiceschanged', updateVoices);
+  voiceButton.addEventListener('click', () => {
+    voiceOn = !voiceOn;
+    if (!voiceOn) window.speechSynthesis.cancel();
+    voiceButton.setAttribute('aria-pressed', String(voiceOn));
+    voiceButton.textContent = voiceOn ? 'Turn off English voice' : 'Turn on English voice';
+    voiceStatus.textContent = voiceOn ? 'English (UK) voice is on.' : 'English (UK) voice is available. Turn it on to hear AEGIS.';
+  });
   function say(text, who) {
     chat.querySelector('.chat-empty')?.remove();
     const div = document.createElement('div');
@@ -225,8 +252,17 @@
     div.setAttribute('aria-label', who === 'you' ? 'You said' : 'AEGIS replied');
     chat.appendChild(div);
     chat.scrollTop = chat.scrollHeight;
+    if (who === 'aegis' && voiceOn && englishVoice) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-GB';
+      utterance.voice = englishVoice;
+      utterance.rate = 0.94;
+      window.speechSynthesis.speak(utterance);
+    }
   }
   $('chat-clear').addEventListener('click', () => {
+    if (speechAvailable) window.speechSynthesis.cancel();
     chat.replaceChildren();
     const empty = document.createElement('p');
     empty.className = 'chat-empty';
@@ -244,7 +280,7 @@
   }
   $('chat-send').addEventListener('click', send);
   $('chat-in').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) send(); });
-  $('chat-think').addEventListener('click', () => say(E.speak(state, net, prof, { count: 4 }).join(' '), 'aegis'));
+  $('chat-think').addEventListener('click', () => say(E.think(state, net).join(' '), 'aegis'));
 
   // ---------------------------------------------------------------- profile
   function renderProfile() {

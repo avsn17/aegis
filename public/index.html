@@ -86,8 +86,9 @@
       </div>
 
       <div class="tabpane" id="tab-conversation" role="tabpanel" aria-labelledby="view-conversation" hidden>
-        <div class="view-intro"><h3>Explore a conversation</h3><p>Responses are generated from your word network, not by a human or an AI language model.</p></div>
-        <div class="conversation-actions"><button id="chat-clear" type="button">Clear conversation</button></div>
+        <div class="view-intro"><h3>Explore a conversation</h3><p>AEGIS follows your word network to form thoughts and explain its connections. Suggestions are not added automatically.</p><p>Responses are generated from your word network, not by a human or an AI language model.</p></div>
+        <div class="conversation-actions"><button id="chat-clear" type="button">Clear conversation</button><button id="chat-voice" type="button" aria-pressed="false" disabled>Turn on English voice</button></div>
+        <p id="chat-voice-status" class="view-meta" role="status">Checking for an English (UK) voice on this device…</p>
         <div id="chat-log" class="chat-log" aria-live="polite" aria-label="Conversation"><p class="chat-empty">Start with a word from your dictionary, or choose Think aloud.</p></div>
         <div class="prompt-row">
           <input id="chat-in" type="text" aria-label="Message to AEGIS" autocomplete="off" spellcheck="false" placeholder="Say something…">
