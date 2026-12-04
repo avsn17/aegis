@@ -542,6 +542,65 @@
 
   const graph = new Graph($('net'));
 
+  // AEGIS_MYTH_TRAIL_BRIDGE
+  window.addEventListener('aegis:myth-trail-start', event => {
+    const detail = event.detail;
+    if (!detail || typeof detail.word !== 'string') return;
+
+    detail.ready = (async () => {
+      if (!state || !net) return { error: 'AEGIS is still loading. Try again in a moment.' };
+      const raw = detail.word.trim();
+      const word = E.norm(raw);
+      if (!word || raw.length > 80 || /["'\r\n]/.test(raw)) {
+        return { error: 'Enter one word or phrase without quotation marks.' };
+      }
+
+      if (!Object.hasOwn(state.words, word) &&
+          !Object.hasOwn(state.mistakes || {}, word)) {
+        const result = await exec('./w$add "' + raw + '"');
+        if (result && !result.ok && !Object.hasOwn(state.words, word)) {
+          return { error: result.text || 'I couldn’t add that word.' };
+        }
+      }
+
+      if (!Object.hasOwn(state.words, word)) {
+        return { error: 'No definition is available for “' + word +
+          '” in your Main map. Add a definition or start with another word.' };
+      }
+
+      // Include only defined words and existing, non-inferred links.
+      const ids = new Set(net.nodes.filter(node => node.kind === 'word').map(node => node.id));
+      const edges = net.edges.filter(edge => edge.kind !== 'inferred' &&
+        ids.has(edge.source) && ids.has(edge.target));
+      const neighbors = new Map([...ids].map(id => [id, []]));
+      for (const edge of edges) {
+        neighbors.get(edge.source).push(edge.target);
+        neighbors.get(edge.target).push(edge.source);
+      }
+
+      // Take a local neighborhood rather than rendering the entire dictionary.
+      const nearby = new Set([word]);
+      const queue = [[word, 0]];
+      for (let i = 0; i < queue.length && nearby.size < 120; i++) {
+        const [from, depth] = queue[i];
+        if (depth >= 3) continue;
+        for (const to of neighbors.get(from) || []) {
+          if (nearby.has(to)) continue;
+          nearby.add(to);
+          queue.push([to, depth + 1]);
+          if (nearby.size >= 120) break;
+        }
+      }
+
+      return {
+        word,
+        nodes: [...nearby],
+        edges: edges.filter(edge => nearby.has(edge.source) && nearby.has(edge.target))
+      };
+    })();
+  });
+
+
   // AEGIS_EDGE_EXPLANATIONS
   async function explainConnection(edge) {
     const id = value =>
